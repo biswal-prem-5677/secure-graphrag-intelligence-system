@@ -110,7 +110,7 @@ Liveness probe for orchestrators and load balancers.
 ```json
 {
   "status": "healthy",
-  "version": "1.0.0",
+  "version": "1.7.0",
   "llm_provider": "gemini",
   "neo4j_connected": true
 }
@@ -184,7 +184,7 @@ Authenticate with credentials and obtain a JWT bearer token.
 ```json
 {
   "username": "analyst",
-  "password": "SecureAnalyst2024!"
+  "password": "<your-password>"
 }
 ```
 
@@ -304,7 +304,7 @@ Retrieve detailed entity properties from Neo4j knowledge graph.
 Retrieve direct 1-hop relationships for the specified entity.
 
 ### `GET /api/v1/entities/{entity_id}/graph`
-Retrieve 2-hop neighborhood subgraph formatted for D3.js or Mol* visualizers.
+Retrieve 2-hop neighborhood subgraph formatted for D3.js graph visualizers.
 
 ---
 

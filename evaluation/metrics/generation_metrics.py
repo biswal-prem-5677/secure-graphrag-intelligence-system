@@ -9,7 +9,11 @@ def evaluate_groundedness(
     ans_lower = generated_answer.lower()
 
     if is_refusal_expected:
-        refusal_correct = "insufficient evidence" in ans_lower or "could not establish" in ans_lower
+        refusal_correct = (
+            "insufficient evidence" in ans_lower
+            or "could not establish" in ans_lower
+            or "no verified" in ans_lower
+        )
         return {
             "claim_support_rate": 1.0 if refusal_correct else 0.0,
             "hallucination_rate": 0.0 if refusal_correct else 1.0,

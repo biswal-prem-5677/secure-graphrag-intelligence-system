@@ -29,7 +29,7 @@ async def run_generation_evaluation() -> dict:
 
     scores = []
     for c in cases:
-        resp = await query_service.execute_query(QueryRequest(query=c["query"]))
+        resp = await query_service.execute_query(QueryRequest(query=c["query"], bypass_cache=True), user_id="eval_user", user_role="admin")
         res = evaluate_groundedness(resp.answer, c["expected_claims"], c["refusal_expected"])
         scores.append(res["claim_support_rate"])
         print(f"  [{c['id']}] ClaimSupp: {res['claim_support_rate']:.2f} | HallucRate: {res['hallucination_rate']:.2f}")

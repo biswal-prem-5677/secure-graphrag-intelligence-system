@@ -293,7 +293,14 @@ class GraphRetriever:
                             )
 
                 scored_local.sort(key=lambda c: c.score, reverse=True)
-                candidates.extend(scored_local[:limit_per_term])
+                exact_matches = [c for c in scored_local if c.score >= 1.0]
+                alias_matches = [c for c in scored_local if c.score >= 0.95]
+                if exact_matches:
+                    candidates.extend(exact_matches[:limit_per_term])
+                elif alias_matches:
+                    candidates.extend(alias_matches[:limit_per_term])
+                else:
+                    candidates.extend(scored_local[:limit_per_term])
 
         # Deduplicate keeping highest score per node ID
         best_by_id: Dict[str, ScoredEntityCandidate] = {}
@@ -313,8 +320,8 @@ class GraphRetriever:
         entity_names: List[str],
         max_depth: int = 2,
         intended_rels: Optional[List[str]] = None,
-        max_paths: int = 80,
-        hub_degree_cap: int = 25,
+        max_paths: int = 250,
+        hub_degree_cap: int = 60,
     ) -> RetrievalResult:
         """
         Execute bounded, typed, directed multi-hop graph traversal from resolved seed entities.
@@ -402,8 +409,13 @@ class GraphRetriever:
             self._ensure_loaded()
             g = self._nx_graph
             if g is not None:
-                queue = deque([(sid, 0) for sid in seed_ids if sid in g])
-                visited_depths: Dict[str, int] = {sid: 0 for sid in seed_ids if sid in g}
+                # Prioritize narrower target entities (Software/Technique/Campaign) ahead of broad ThreatActors
+                ordered_seeds = sorted(
+                    [sid for sid in seed_ids if sid in g],
+                    key=lambda sid: 1 if self._nodes_by_id.get(sid, {}).get("label") == "ThreatActor" else 0,
+                )
+                queue = deque([(sid, 0) for sid in ordered_seeds])
+                visited_depths: Dict[str, int] = {sid: 0 for sid in ordered_seeds}
 
                 while queue and len(sub_edges) < max_paths:
                     curr_id, curr_d = queue.popleft()
@@ -486,9 +498,9 @@ class GraphRetriever:
                         date=ev.get("date"),
                     )
                 )
-        # Keep top 15 highest-confidence provenance citations to fit token budgets
+        # Keep top 30 highest-confidence provenance citations to fit token budgets
         evidence_records.sort(key=lambda e: e.confidence, reverse=True)
-        evidence_records = evidence_records[:15]
+        evidence_records = evidence_records[:30]
 
         return RetrievalResult(
             graph_data=GraphData(nodes=list(sub_nodes.values()), edges=sub_edges),

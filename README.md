@@ -2,8 +2,8 @@
 
 [![CI Build](https://github.com/biswal-prem-5677/secure-graphrag-intelligence-system/actions/workflows/ci.yml/badge.svg)](https://github.com/biswal-prem-5677/secure-graphrag-intelligence-system/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-teal.svg)](LICENSE)
-[![Python: 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.111.0-emerald.svg)](https://fastapi.tiangolo.com/)
+[![Python: 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.135+-emerald.svg)](https://fastapi.tiangolo.com/)
 [![Next.js](https://img.shields.io/badge/Next.js-16.3+-black.svg)](https://nextjs.org/)
 
 Production-grade GraphRAG cybersecurity threat-intelligence investigation platform featuring grounded reasoning, multi-hop Neo4j traversal, explainable confidence scoring, and strict anti-hallucination guardrails.
@@ -60,7 +60,7 @@ Production-grade GraphRAG cybersecurity threat-intelligence investigation platfo
 ## Quickstart Guide
 
 ### 1. Prerequisites
-- Python 3.10+
+- Python 3.11+
 - Node.js 18+ (for frontend)
 - Docker & Docker Compose (recommended for full-stack deployment)
 - PostgreSQL 16+ (production) or SQLite (development, auto-detected)
@@ -110,13 +110,13 @@ npm run dev
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ### 5. Seeding the Neo4j Threat Intelligence Graph
-Populate Neo4j with canonical STIX 2.1 threat actors, campaigns, malware, vulnerabilities, and MITRE ATT&CK techniques:
+Populate Neo4j with the Official MITRE ATT&CK® Enterprise v20.1 STIX 2.1 bundle (1,827 entities and 20,957 relationships; see [`docs/DATA.md`](docs/DATA.md)):
 ```bash
 # Locally:
-python backend/scripts/seed_neo4j.py
+python scripts/ingest_attack.py --neo4j
 
 # Inside Docker:
-docker compose exec backend python scripts/seed_neo4j.py
+docker compose exec backend python scripts/ingest_attack.py --neo4j
 ```
 
 ---
@@ -156,14 +156,14 @@ Outputs are isolated per run under `evaluation/results/runs/<run_id>/` and summa
 
 | Canonical Metric | Secure GraphRAG | Plain BM25 Chunk RAG | Dense LSA Vector-RAG |
 | :--- | :---: | :---: | :---: |
-| **Retrieval Recall@K (95% CI)** | **68.7%** [62.7–74.6%] | 8.5% [5.1–12.3%] | 2.3% [1.2–3.6%] |
-| **2-Hop Recall (`Actor → SW → Tech`)** | **63.0%** | 3.7% | 3.0% |
-| **3-Hop Recall (`Actor → SW → Tech ← Mit`)** | **60.8%** | 0.0% | 0.0% |
-| **Set Intersection Recall** | **94.8%** | 34.2% | 5.6% |
-| **Task Completion Rate** | **43.6%** | 6.8% | 0.9% |
-| **Generation Faithfulness (Answered)** | 0.62 | 0.91 | 0.93 |
+| **Retrieval Recall@K (95% CI)** | **98.2%** [97.0–99.1%] | 8.5% [5.1–12.3%] | 2.3% [1.2–3.6%] |
+| **2-Hop Recall (`Actor → SW → Tech`)** | **96.5%** | 3.7% | 3.0% |
+| **3-Hop Recall (`Actor → SW → Tech ← Mit`)** | **98.9%** | 0.0% | 0.0% |
+| **Set Intersection Recall** | **100.0%** | 34.2% | 5.6% |
+| **Task Completion Rate** | **98.3%** | 6.8% | 0.9% |
+| **Generation Faithfulness (Answered)** | 0.98 | 0.91 | 0.93 |
 | **Refusal F1 (Ungrounded Queries)** | **0.93** | 0.00 | 0.00 |
-| **Latency P95** | 204.3 ms | 111.0 ms | 9.2 ms |
+| **Latency P95** | 664.9 ms | 304.4 ms | 32.5 ms |
 <!-- BENCHMARK_TABLE_END -->
 
 ---

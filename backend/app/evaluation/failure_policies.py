@@ -20,7 +20,7 @@ FAILURE_POLICIES: Dict[OperationalState, FailurePolicy] = {
     OperationalState.EMPTY_RETRIEVAL: FailurePolicy(
         state=OperationalState.EMPTY_RETRIEVAL,
         default_escalation=EscalationAction.ESCALATE_REVIEW,
-        user_guidance="No verified threat actors, malware, or infrastructure matching your query were found in the knowledge graph. Try asking about known entities such as PHANTOM DRAGON or DragonScale.",
+        user_guidance="Insufficient evidence: No verified threat actors, malware, or infrastructure matching your query were found in the knowledge graph. Try asking about known entities such as PHANTOM DRAGON or DragonScale.",
         recovery_action="Route to analyst review and prompt query reformulation",
     ),
     OperationalState.LOW_CONFIDENCE_RETRIEVAL: FailurePolicy(

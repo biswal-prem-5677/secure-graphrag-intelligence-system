@@ -30,8 +30,8 @@ async def run_task_evaluation() -> dict:
 
     results: list[TaskEvaluationResult] = []
     for t in tasks:
-        req = QueryRequest(query=t["query"])
-        resp = await query_service.execute_query(req)
+        req = QueryRequest(query=t["query"], bypass_cache=True)
+        resp = await query_service.execute_query(req, user_id="eval_user", user_role="admin")
         completed = (resp.task_status == TaskCompletionStatus.TASK_COMPLETED)
         escalated = (resp.operational_state in (OperationalState.TASK_ESCALATED, OperationalState.AMBIGUOUS_ENTITY, OperationalState.EMPTY_RETRIEVAL))
 

@@ -1,0 +1,13 @@
+{
+  "timestamp": "2026-12-06T18:31:05.160247+00:00",
+  "git_sha": "7550533",
+  "split": "test",
+  "dataset": "evaluation/datasets/attack_v20_1_test.jsonl",
+  "dataset_sha256": "3c713a8a43816407",
+  "total_tasks": 140,
+  "attack_version": "20.1",
+  "attack_sha256": "539a843a7b53ed9749740b2123dddae3726b1a4831841c32aca740b011b910b5",
+  "graph_nodes": 1827,
+  "graph_edges": 20957,
+  "seed": 42
+}

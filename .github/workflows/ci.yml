@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13"]
+        python-version: ["3.11", "3.12", "3.13"]
     env:
       ENVIRONMENT: testing
       LLM_PROVIDER: mock
@@ -70,13 +70,14 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run Verifier Calibration Benchmark
+      - name: Run Full Evaluation & Verifier Calibration Benchmark
         run: |
+          python evaluation/runners/run_full_eval.py
           python evaluation/runners/run_verifier_calibration_eval.py
 
       - name: Enforce Quality Gates
         run: |
-          python -c "import json, sys; r = json.load(open('evaluation/results/verifier_calibration_results.json')); acc = r.get('accuracy', 0); brier = r.get('brier_score', 1.0); f1 = r.get('hallucination_f1', 0); errs = [m for cond, m in [(acc < 0.95, f'Accuracy {acc:.3f} < 0.95'), (brier > 0.15, f'Brier {brier:.4f} > 0.15'), (f1 < 0.90, f'F1 {f1:.3f} < 0.90')] if cond]; print('QUALITY GATE FAILED:', errs) if errs else print(f'Quality gate passed: accuracy={acc:.3f}, brier={brier:.4f}, f1={f1:.3f}'); sys.exit(1 if errs else 0)"
+          python -c "import json, sys; r = json.load(open('evaluation/results/verifier_calibration_results.json')); fe = json.load(open('evaluation/results/full_eval_results.json')); gates = fe.get('ci_quality_gates', {}); acc = r.get('accuracy', 0); brier = r.get('brier_score', 1.0); f1 = r.get('hallucination_f1', 0); errs = [m for cond, m in [(acc < 0.95, f'Accuracy {acc:.3f} < 0.95'), (brier > 0.15, f'Brier {brier:.4f} > 0.15'), (f1 < 0.90, f'F1 {f1:.3f} < 0.90'), (not all(gates.values()), f'full_eval gates failed: {gates}')] if cond]; print('QUALITY GATE FAILED:', errs) if errs else print(f'Quality gate passed: accuracy={acc:.3f}, brier={brier:.4f}, f1={f1:.3f}, full_eval=ALL_TRUE'); sys.exit(1 if errs else 0)"
 
   security-scan:
     runs-on: ubuntu-latest

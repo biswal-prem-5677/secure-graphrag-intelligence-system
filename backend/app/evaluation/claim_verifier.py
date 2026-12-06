@@ -148,9 +148,10 @@ class ClaimVerifier:
             if am.lower() not in self.STOP_WORDS and not am.isdigit():
                 candidates.append(am)
 
-        # Capitalized proper noun phrases (including internal hyphenated identifiers)
-        cap_phrases = re.findall(r"\b(?:[A-Z][a-zA-Z0-9_-]*(?:\s+[A-Z0-9][a-zA-Z0-9_-]*)*)\b", text)
+        # Capitalized proper noun phrases (including internal hyphenated/dotted identifiers like TEMP.Veles)
+        cap_phrases = re.findall(r"\b(?:[A-Z][a-zA-Z0-9_.-]*(?:\s+[A-Z0-9][a-zA-Z0-9_.-]*)*)\b", text)
         for cp in cap_phrases:
+            cp = cp.rstrip(".")
             words = cp.split()
             cleaned = [w for w in words if w.lower() not in self.STOP_WORDS]
             if not cleaned:
@@ -450,8 +451,14 @@ class ClaimVerifier:
             e1 = subject_object_entities[0].lower()
             e2 = subject_object_entities[1].lower()
 
-            # Only treat e1 and e2 as identical if they refer to the same entity and are NOT distinct connected nodes
-            if e1 == e2:
+            # Treat e1 and e2 as identical if equal, or if one is merely a truncated substring of the other
+            # and both are not distinct canonical entities in the subgraph (e.g. 'Group-3390' inside 'Threat Group-3390')
+            both_distinct_canonical = (
+                e1 != e2
+                and e1 in index["canonical_entities"]
+                and e2 in index["canonical_entities"]
+            )
+            if e1 == e2 or (((len(e1) >= 4 and e1 in e2) or (len(e2) >= 4 and e2 in e1)) and not both_distinct_canonical):
                 return True, "Grounded in knowledge graph"
 
             # Check entity positions in claim to infer directed order (Subject -> Object)

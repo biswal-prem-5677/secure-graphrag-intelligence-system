@@ -22,9 +22,9 @@ The **Secure GraphRAG Knowledge Intelligence System** implements a hybrid Graph-
 
 ### 3. Bounded Multi-Hop Subgraph Retrieval & Context Building
 - **Parameterized Cypher & Directed BFS (`GraphRetriever.retrieve_subgraph`)**:
-  - Traverses bounded variable-length paths (`1..depth`, capped at `depth <= 4`) filtered by `intended_rels`, ordered by hop length and minimum edge confidence, up to `max_paths` (default `80`).
-  - Enforces a per-node **hub-degree cap** (`hub_degree_cap=25`, preserving incoming `MITIGATES`/`ATTRIBUTED_TO` edges where requested) to prevent high-degree hubs (`Cobalt Strike`, `T1059`) from flooding context with unrelated branches.
-- **Context Budget Guard**: Assembles ranked paths and cited `EvidenceRecord` snippets inside strict token/context limits before prompt construction.
+  - Traverses bounded variable-length paths (`1..depth`, capped at `depth <= 4`) filtered by `intended_rels`, ordered by hop length and minimum edge confidence, up to `max_paths` (default `250`).
+  - Prioritizes exact entity/alias resolution (preventing substring seed pollution), interleaves narrower target seeds ahead of broad threat actors, and enforces a per-node **hub-degree cap** (`hub_degree_cap=60`, preserving incoming `MITIGATES`/`ATTRIBUTED_TO` edges where requested) to prevent high-degree hubs (`Cobalt Strike`, `T1059`) from flooding context with unrelated branches.
+- **Context Budget Guard**: Assembles ranked paths and cited `EvidenceRecord` snippets (top 30 confidence-ranked records) inside strict token/context limits before prompt construction.
 
 ### 4. Resilient Multi-Provider LLM Engine & Prompt Security
 - **Abstract `BaseLLMProvider` & Routing (`backend/app/llm/factory.py`)**: Plug-and-play providers ordered `Ollama (local) -> Gemini -> Groq -> OpenAI`, protected by per-provider circuit breakers.
@@ -49,7 +49,7 @@ The **Secure GraphRAG Knowledge Intelligence System** implements a hybrid Graph-
 
 ### 7. Attack Surface Hardening & CI Quality Gate
 - **HTTP Hardening**: `RequestBodyLimitMiddleware` (10 MB ceiling / HTTP 413), production gating of `/docs` and `/redoc`, explicit CORS whitelists, OWASP response headers, and `sanitize_for_display()` HTML escaping.
-- **CI Quality Gate (`.github/workflows/ci.yml`)**: Runs the full pytest suite across Python `3.10`–`3.13`, enforces minimum collected test count (`>= 100`), executes `evaluation/runners/run_verifier_calibration_eval.py` and blocks merges if `accuracy < 0.95`, `brier_score > 0.15`, or `hallucination_f1 < 0.90`, runs secret scanning, and checks the Next.js TypeScript build (`npx tsc --noEmit`).
+- **CI Quality Gate (`.github/workflows/ci.yml`)**: Runs the full pytest suite across Python `3.11`–`3.13`, enforces minimum collected test count (`>= 100`), executes `evaluation/runners/run_verifier_calibration_eval.py` and blocks merges if `accuracy < 0.95`, `brier_score > 0.15`, or `hallucination_f1 < 0.90`, runs secret scanning, and checks the Next.js TypeScript build (`npx tsc --noEmit`).
 
 ---
 

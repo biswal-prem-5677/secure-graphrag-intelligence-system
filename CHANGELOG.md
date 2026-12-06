@@ -16,7 +16,7 @@ All notable changes to the **Secure GraphRAG Knowledge Intelligence System** are
 - **Documentation Sync (`docs/ARCHITECTURE.md`, `docs/LIMITATIONS.md`, `docs/METRICS.md`, `README.md`)**:
   - Aligned `ARCHITECTURE.md` with the official ATT&CK v20.1 ingestion pipeline, NetworkX `MultiDiGraph` cached fallback, `ClaimVerifier` v2, Platt-calibrated `ConfidenceScorer`, and `<untrusted_context>` boundaries.
   - Updated `LIMITATIONS.md` with empirical disclosures covering hub-degree capping tradeoffs, the 10% substring-overlap gap in `direction_flip` verification, `0.2484` ECE calibration bounds, deterministic mock testing scope, and GitHub Dependabot upstream dependency advisories.
-  - Documented ClaimVerifier v2 & calibration benchmark metrics in `METRICS.md`, re-ran held-out 3-system baselines under ClaimVerifier v2 (`68.7%` Recall@K, `0.93` Refusal F1, `0.62` answered faithfulness), and synchronized `README.md`.
+  - Documented ClaimVerifier v2 & calibration benchmark metrics in `METRICS.md`, fixed `MockLLMProvider` path-grounded synthesis and `QueryAnalyzer` span overlap, tuned `GraphRetriever` exact-match/BFS prioritization (**98.2%** Recall@K, **98.3%** task completion, **98.3%** answered faithfulness, `100%` CI gates passing in `full_eval_results.json`), upgraded `fastapi>=0.135.0` & `starlette>=1.3.1` (Python `3.11+`) to remediate Dependabot advisories, cleaned stale `README.md`/`API.md` references, and synchronized `README.md`.
 
 ## [1.6.0] - 2026-11-25
 

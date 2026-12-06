@@ -127,9 +127,14 @@ class QueryAnalyzer:
         q = query.strip()
         entities: List[str] = []
 
-        # 1. Exact/Alias match via precompiled alternation regexes
+        # 1. Exact/Alias match via precompiled alternation regexes (track spans so substrings don't double-match)
+        matched_spans: List[Tuple[int, int]] = []
         for pat in self._compiled_regexes:
             for match in pat.finditer(q):
+                s_idx, e_idx = match.span()
+                if any(not (e_idx <= ms or s_idx >= me) for ms, me in matched_spans):
+                    continue
+                matched_spans.append((s_idx, e_idx))
                 matched_text = match.group(0)
                 canonical = self._lower_to_canonical.get(matched_text.lower(), matched_text)
                 entities.append(canonical)
