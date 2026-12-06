@@ -37,6 +37,31 @@ In accordance with strict evaluation integrity:
 ## 3. Grounding & Verification Methodology
 
 Every claim $C = (s, r, o)$ in an answer is verified against the retrieved subgraph $G = (V, E)$ and cited evidence records $D$:
-1. **Entity Grounding**: The subject $s$ and object $o$ must resolve to canonical node identifiers in $V$ or cited primary sources in $D$.
-2. **Relational Path Grounding**: An explicit directed path or semantic relationship connecting $s$ and $o$ must exist in $E$.
-3. **Temporal & Numerical Grounding**: Any specific dates, years, CVE IDs, or quantitative assertions must be corroborated by the text in $D$.
+1. **Entity Grounding**: The subject $s$ and object $o$ must resolve to canonical node identifiers in $V$ or cited primary sources in $D$ (unknown proper nouns fail by default).
+2. **Relational Path Grounding**: An explicit directed path or semantic relationship connecting $s \to o$ must exist in $E$ matching the asserted verb family (`VERB_TO_RELATION`) without reversed orientation or negation contradiction.
+3. **Temporal & Numerical Grounding**: Any specific dates, years, or CVE IDs must be corroborated verbatim in $V$ node properties or $D$ evidence text.
+
+---
+
+## 4. Claim Verifier v2 & Confidence Calibration Benchmark
+
+Evaluated on the frozen `100`-claim held-out test split of `evaluation/datasets/verifier_claims_160.jsonl` (`60` dev / `100` test across 8 adversarial and grounded categories) via `python evaluation/runners/run_verifier_calibration_eval.py`. Canonical output is stored in [`evaluation/results/verifier_calibration_results.json`](../evaluation/results/verifier_calibration_results.json):
+
+| Metric | Observed Result | Target / Gate |
+| :--- | :---: | :---: |
+| **Overall Verifier Accuracy (95% CI)** | **99.0%** `[97.0–100.0%]` | $\ge 95.0\%$ |
+| **Hallucination Precision** | **100.0%** | $\ge 95.0\%$ |
+| **Hallucination Recall** | **98.7%** | $\ge 90.0\%$ |
+| **Hallucination F1** | **0.993** | $\ge 0.90$ |
+| **Confidence Brier Score** | **0.0773** | $< 0.15$ |
+| **Expected Calibration Error (ECE)** | **0.2484** | Disclosed baseline |
+
+Per-category accuracy across the 8 adversarial claim categories (`100` held-out test claims):
+- `grounded_direct`: **100.0%**
+- `grounded_multi_hop`: **100.0%**
+- `invented_entity`: **100.0%**
+- `entity_swap`: **100.0%**
+- `relation_swap`: **100.0%**
+- `negation_contradiction`: **100.0%**
+- `invented_date_or_cve`: **100.0%**
+- `direction_flip`: **90.0%** *(1 miss on substring-overlapping entity names)*

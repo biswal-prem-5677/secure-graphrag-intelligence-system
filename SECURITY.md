@@ -2,20 +2,25 @@
 
 ## Supported Versions
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+| Version | Supported | Notes |
+| :--- | :---: | :--- |
+| `1.7.x` | :white_check_mark: | Current `main` branch (audit-remediated GraphRAG & ClaimVerifier v2) |
+| `1.3.x – 1.6.x` | :warning: | Superseded by `1.7.x` security and verification updates |
+| `< 1.3.0` | :x: | End of support |
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+## Security Architecture Summary
+
+- **Input & Query Boundary**: `validate_query_input()` enforces length bounds and screens for XSS, path traversal, SQL injection, Cypher injection, and prompt-injection signatures.
+- **Prompt Context Isolation**: Retrieved graph data is scrubbed via `sanitize_graph_content()` and wrapped inside `<untrusted_context>...</untrusted_context>` delimiters (`backend/app/llm/prompts.py`).
+- **Output & Anti-Hallucination Guardrails**: `ClaimVerifier` v2 validates claims against retrieved graph topology and primary evidence (`backend/app/evaluation/claim_verifier.py`), and `sanitize_for_display()` escapes HTML entities.
+- **Tenant & Auth Controls**: HS256 JWT authentication, bcrypt password hashing, server-side `user_id` scoping against IDOR, explicit admin CLI onboarding (`backend/app/cli.py`), and Redis sliding-window rate limiting.
+- **Dependency Hygiene**: Upstream dependency advisories reported by Dependabot are tracked in [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) under *Security, Identity & Upstream Dependency Scope*.
 
 ## Reporting a Vulnerability
 
-Use this section to tell people how to report a vulnerability.
+If you discover a security vulnerability in this repository:
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+1. **Do not open a public GitHub issue** for undisclosed vulnerabilities.
+2. Use GitHub **Private Vulnerability Reporting** on the repository's *Security* tab (`biswal-prem-5677/secure-graphrag-intelligence-system`).
+3. Include steps to reproduce, affected files/endpoints, and potential impact.
+4. Initial acknowledgment is targeted within 72 hours, followed by remediation verification via CI regression tests.

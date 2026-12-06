@@ -2,6 +2,22 @@
 
 All notable changes to the **Secure GraphRAG Knowledge Intelligence System** are documented in this file.
 
+## [1.7.0] - 2026-12-06
+
+### Added (Audit Remediation — Phases 5 & 6: CI Quality Gates, Security Regression Suite & Documentation Alignment)
+- **CI Quality Gate (`.github/workflows/ci.yml`)**:
+  - Enforces full pytest suite execution across Python `3.10`–`3.13` with an automated minimum test-count gate (`>= 100` collected tests).
+  - Runs `evaluation/runners/run_verifier_calibration_eval.py` in CI and fails builds if Verifier Accuracy `< 0.95`, Brier Score `> 0.15`, or Hallucination F1 `< 0.90`.
+- **Expanded Security Test Suite (`backend/tests/security/`)**:
+  - Added `test_xss_sanitization.py` validating XSS payload blocking (`validate_query_input`), HTML entity escaping (`sanitize_for_display`), and control-character/prompt-injection scrubbing (`sanitize_graph_content`).
+  - Added `test_prompt_injection_boundaries.py` verifying `<untrusted_context>` XML prompt delimiters, system grounding rules, and graph-embedded injection filtering.
+
+### Changed
+- **Documentation Sync (`docs/ARCHITECTURE.md`, `docs/LIMITATIONS.md`, `docs/METRICS.md`, `README.md`)**:
+  - Aligned `ARCHITECTURE.md` with the official ATT&CK v20.1 ingestion pipeline, NetworkX `MultiDiGraph` cached fallback, `ClaimVerifier` v2, Platt-calibrated `ConfidenceScorer`, and `<untrusted_context>` boundaries.
+  - Updated `LIMITATIONS.md` with empirical disclosures covering hub-degree capping tradeoffs, the 10% substring-overlap gap in `direction_flip` verification, `0.2484` ECE calibration bounds, deterministic mock testing scope, and GitHub Dependabot upstream dependency advisories.
+  - Documented ClaimVerifier v2 & calibration benchmark metrics in `METRICS.md`, re-ran held-out 3-system baselines under ClaimVerifier v2 (`68.7%` Recall@K, `0.93` Refusal F1, `0.62` answered faithfulness), and synchronized `README.md`.
+
 ## [1.6.0] - 2026-11-25
 
 ### Added (Audit Remediation — Phase 4: Claim Verifier v2, Platt Calibration & Untrusted Context Boundaries)

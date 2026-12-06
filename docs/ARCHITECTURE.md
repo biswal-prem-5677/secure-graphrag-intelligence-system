@@ -2,62 +2,54 @@
 
 ## Overview
 
-The **Secure GraphRAG Knowledge Intelligence System** implements a hybrid Graph-Augmented Generation pipeline specifically tailored for cybersecurity threat intelligence. Unlike naive vector-based RAG which retrieves isolated chunks, GraphRAG navigates structured relationships across nodes (e.g., Threat Actors -> Campaigns -> Malware -> Vulnerabilities -> TTPs).
+The **Secure GraphRAG Knowledge Intelligence System** implements a hybrid Graph-Augmented Generation pipeline tailored for cybersecurity threat intelligence. Unlike chunk-only vector retrieval, GraphRAG traverses structured directed relationships across MITRE ATT&CK® Enterprise v20.1 STIX 2.1 topologies (`ThreatActor -> Malware/Tool -> Technique <- Mitigation`, `Campaign -> ATTRIBUTED_TO -> ThreatActor`) and verifies every generated assertion against the retrieved subgraph and provenance records.
 
 ---
 
 ## Key Subsystems
 
-### 1. Ingestion & Graph Schema
-- Graph model maps onto STIX 2.1 entities: `ThreatActor`, `AttackPattern`, `Malware`, `Vulnerability`, `Identity`, `Infrastructure`.
-- Nodes and edges are persisted in Neo4j with Cypher query templates optimized for multi-hop neighborhood extraction.
-- Automatic in-memory graph driver enables seamless execution when Neo4j is offline.
-- Idempotent STIX graph seeding script (`backend/app/graph/seed.py`, `backend/scripts/seed_neo4j.py`) establishes initial threat intelligence data using Cypher `MERGE`.
+### 1. Official STIX 2.1 Ingestion & Graph Schema
+- **Canonical Data Pipeline (`scripts/ingest_attack.py`)**: Downloads, SHA-256 verifies (`539a843a7b53ed9749740b2123dddae3726b1a4831841c32aca740b011b910b5`), filters out revoked/deprecated STIX objects, and compiles the official MITRE ATT&CK® Enterprise v20.1 bundle into [`backend/app/graph/attack_enterprise_v20_1.json.gz`](../backend/app/graph/attack_enterprise_v20_1.json.gz) (**1,827** active entities, **20,957** directed relationships, **22,299** provenance evidence records).
+- **Schema Entities & Relations**: Maps STIX 2.1 objects onto `ThreatActor`, `Malware`, `Tool`, `Technique`, `Mitigation`, and `Campaign` connected by typed directed relations (`USES`, `MITIGATES`, `SUBTECHNIQUE_OF`, `ATTRIBUTED_TO`).
+- **Dual Execution Driver (`GraphRetriever`)**: Executes parameterized Cypher queries with full-text search indexes against Neo4j in production, and caches an indexed **NetworkX `MultiDiGraph`** in memory (loaded once per process, zero per-query disk I/O) when Neo4j is offline.
+- **Test Fixture Isolation**: Legacy synthetic test entities (`PHANTOM DRAGON`, `CRIMSON WOLF`, etc. in `TEST_FIXTURE_GRAPH_DATA`) are strictly isolated to `ENVIRONMENT=testing` or `INCLUDE_TEST_FIXTURE=true` and excluded from production and benchmark runs.
 
 ### 2. Query Analyzer & Entity Resolution
-- Incoming user queries are parsed for named entities, CVE identifiers, MITRE technique IDs (e.g., `T1059`), and threat actor aliases.
-- Fuzzy and canonical matching maps vernacular terms to graph IDs.
+- **Vocabulary & Pattern Extraction (`backend/app/retrieval/query_analyzer.py`)**: Builds chunked compiled regex alternations over canonical ATT&CK entity names and aliases at startup (excluding generic single nouns such as `tool`, `malware`, `system`, `server` to reduce false positives), paired with ATT&CK ID extraction (`T1xxx`, `G0xxx`, `S0xxx`, `M1xxx`, `C0xxx`), CVE extraction, and intent relation inference (`intended_relationships`, `max_hops`).
+- **Scored Entity Resolution (`GraphRetriever.resolve_entities_scored`)**:
+  - **Live Neo4j**: Queries the `entityFulltext` full-text index (`db.index.fulltext.queryNodes`) with fallback to parameterized `CONTAINS` property matching.
+  - **Offline Index**: Ranks exact ID/name matches (`1.0`), alias matches (`0.95`), substring matches (`0.85`), and `difflib.SequenceMatcher` fuzzy matches (`>= 0.78`) into `ScoredEntityCandidate`.
 
-### 3. Subgraph Retrieval & Context Building
-- Depth-bounded traversal explores up to $N$-hops (default $k=3$) from seed nodes.
-- Topological paths are condensed into a structured Markdown evidence manifest with source references.
-- Context budget guard prevents token overflow before the LLM prompt is assembled.
+### 3. Bounded Multi-Hop Subgraph Retrieval & Context Building
+- **Parameterized Cypher & Directed BFS (`GraphRetriever.retrieve_subgraph`)**:
+  - Traverses bounded variable-length paths (`1..depth`, capped at `depth <= 4`) filtered by `intended_rels`, ordered by hop length and minimum edge confidence, up to `max_paths` (default `80`).
+  - Enforces a per-node **hub-degree cap** (`hub_degree_cap=25`, preserving incoming `MITIGATES`/`ATTRIBUTED_TO` edges where requested) to prevent high-degree hubs (`Cobalt Strike`, `T1059`) from flooding context with unrelated branches.
+- **Context Budget Guard**: Assembles ranked paths and cited `EvidenceRecord` snippets inside strict token/context limits before prompt construction.
 
-### 4. Resilient Multi-Provider LLM Engine
-- Abstract `BaseLLMProvider` contract ensures pluggable provider modularity.
-- Free-first fallback ordering: `Ollama (local) -> Gemini (free-tier) -> Groq (Llama-3) -> OpenAI`.
-- **Explicit Failure & Anti-Deception**: In production, if all configured providers fail or timeout, the pipeline fails explicitly with an `OperationalState.LLM_PROVIDER_ERROR` (HTTP 503 error) rather than silently returning canned mock generation. Deterministic `MockLLMProvider` is exclusively utilized when `LLM_PROVIDER=mock` for offline testing or benchmark evaluation.
-- Per-provider circuit breakers isolate failing external APIs (tripping after 3 consecutive errors with 60s cooldown).
+### 4. Resilient Multi-Provider LLM Engine & Prompt Security
+- **Abstract `BaseLLMProvider` & Routing (`backend/app/llm/factory.py`)**: Plug-and-play providers ordered `Ollama (local) -> Gemini -> Groq -> OpenAI`, protected by per-provider circuit breakers.
+- **Explicit Failure & Anti-Deception**: If all configured external providers fail or time out in production, the pipeline explicitly returns `OperationalState.LLM_PROVIDER_ERROR` (HTTP 503) rather than silently returning canned mock answers. `MockLLMProvider` runs strictly when `LLM_PROVIDER=mock`.
+- **Untrusted Context Boundaries (`backend/app/llm/prompts.py`)**:
+  - All retrieved graph paths and evidence text are wrapped inside `<untrusted_context>...</untrusted_context>` XML delimiters.
+  - Graph properties are scrubbed via `sanitize_graph_content()` before prompt assembly to neutralize control characters and embedded prompt-injection phrases.
+  - Input validation (`validate_query_input()`) blocks XSS, SQL injection, Cypher injection, path traversal, and direct prompt-injection payloads at the API boundary.
 
-### 5. Claim-Level Verification & Confidence Engine
-- Outputs are segmented into distinct factual assertions.
-- Claims are mapped back to source nodes in the retrieved subgraph.
-- Confidence score is computed as a weighted harmonic mean of path density, lexical overlap, and claim support.
+### 5. Claim Verifier v2 & Platt-Calibrated Confidence Engine
+- **Claim Verifier v2 (`backend/app/evaluation/claim_verifier.py`)**:
+  - Decomposes answers into sentence-level atomic claims and supports explicit `StructuredClaim(subject, relation, object, evidence_id, negated)` triples.
+  - Enforces: (1) strict entity existence against canonical graph entities and cited evidence (unknown proper nouns fail by default), (2) verbatim year and CVE corroboration, (3) negation contradiction checks (`NEGATION_PATTERN`), (4) verb-to-relation family alignment (`VERB_TO_RELATION`), and (5) directed edge orientation checks (detecting direction reversals).
+  - Separates explicit refusals (`is_refusal=True`) from answered faithfulness so refusals never inflate faithfulness metrics.
+- **Platt-Calibrated Confidence (`backend/app/evaluation/confidence.py`)**:
+  - `ConfidenceScorer.score_continuous()` computes a continuous logistic probability $p \in [0, 1]$ from verifier faithfulness, normalized path density, evidence provenance confidence, node density, and entity coverage, mapping to `HIGH`, `MEDIUM`, `LOW`, and `INSUFFICIENT` operational levels.
 
-### 6. Persistent Relational Data Layer
-- **Database**: PostgreSQL 16 in production; SQLite for local development and CI (auto-detected via `DATABASE_URL`).
-- **ORM**: SQLAlchemy 2.0 declarative models with 9 tables: `users`, `profiles`, `user_memories`, `session_contexts`, `saved_investigations`, `query_history`, `user_usage`, `subscriptions`, `feedbacks`.
-- **Repository Pattern**: All database access is encapsulated in `backend/app/db/repository.py` with server-side `user_id` filtering on every query to enforce multi-tenant isolation.
-- **Connection Pool**: Hardened pool configuration with `DB_POOL_SIZE=50`, `DB_POOL_MAX_OVERFLOW=20`, `pool_pre_ping=True`, and `pool_recycle=3600`.
-- **Atomic Quota Enforcement**: Database-level conditional increments prevent concurrency race conditions under heavy multi-threaded traffic.
+### 6. Persistent Relational Data Layer & Multi-User Isolation
+- **Database & ORM**: PostgreSQL 16 in production / SQLite in local dev and CI (`DATABASE_URL`), accessed via SQLAlchemy 2.0 across 9 relational tables (`users`, `profiles`, `user_memories`, `session_contexts`, `saved_investigations`, `query_history`, `user_usage`, `subscriptions`, `feedbacks`).
+- **Repository & Anti-IDOR (`backend/app/db/repository.py`)**: Server-side `user_id` scoping on all queries, composite `(user_id, session_id)` uniqueness, and atomic conditional usage quota increments.
+- **Auth & Rate Limiting**: HS256 JWT tokens, bcrypt password hashing, `backend/app/cli.py` for explicit admin onboarding (no import-time default credential seeding), and sliding-window Redis rate limiting (with in-memory dev fallback).
 
-### 7. Multi-User Isolation & Authentication
-- **Public Registration**: `POST /api/v1/auth/register` creates user + profile + free subscription atomically.
-- **JWT Authentication**: Stateless HS256 tokens issued on login/register, validated via `get_current_user` dependency.
-- **Anti-IDOR Protection**: All user-scoped endpoints (saved investigations, memory, profiles, usage) enforce server-side ownership checks. User A cannot access, modify, or delete User B's data.
-- **Cache Isolation**: Query cache keys include `user_id` prefix to prevent cross-tenant result leakage.
-- **Session Context Isolation**: Composite unique constraint `(user_id, session_id)` ensures conversational context cannot bleed between users sharing a session identifier.
-
-### 8. Redis Sliding-Window Rate Limiting
-- Production rate limiting is backed by Redis 7 (with TLS support via `rediss://`).
-- Sliding-window algorithm tracks user and IP request rates without fixed-window boundary anomalies.
-- Automatic in-memory fallback is active during local development and testing.
-
-### 9. Attack Surface Hardening & Defense-in-Depth
-- **Payload Size Ceiling**: `RequestBodyLimitMiddleware` rejects payloads exceeding 10MB with HTTP 413.
-- **API Documentation Gating**: Swagger UI (`/docs`) and ReDoc (`/redoc`) are automatically disabled in production mode.
-- **CORS Whitelist**: Explicit method and header whitelists prevent browser CSRF vectors.
-- **Security Headers**: Standard OWASP headers injected on all HTTP responses (`X-Content-Type-Options`, `X-Frame-Options`, `Strict-Transport-Security`).
+### 7. Attack Surface Hardening & CI Quality Gate
+- **HTTP Hardening**: `RequestBodyLimitMiddleware` (10 MB ceiling / HTTP 413), production gating of `/docs` and `/redoc`, explicit CORS whitelists, OWASP response headers, and `sanitize_for_display()` HTML escaping.
+- **CI Quality Gate (`.github/workflows/ci.yml`)**: Runs the full pytest suite across Python `3.10`–`3.13`, enforces minimum collected test count (`>= 100`), executes `evaluation/runners/run_verifier_calibration_eval.py` and blocks merges if `accuracy < 0.95`, `brier_score > 0.15`, or `hallucination_f1 < 0.90`, runs secret scanning, and checks the Next.js TypeScript build (`npx tsc --noEmit`).
 
 ---
 
@@ -69,7 +61,7 @@ The **Secure GraphRAG Knowledge Intelligence System** implements a hybrid Graph-
 │                                                                        │
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  ┌─────────────┐ │
 │  │  PostgreSQL  │  │    Redis     │  │    Neo4j     │  │   FastAPI   │ │
-│  │ (Relational  │  │ (Distributed │  │ (STIX 2.1    │  │   Backend   │ │
+│  │ (Relational  │  │ (Distributed │  │ (ATT&CK STIX │  │   Backend   │ │
 │  │  Multi-User) │  │ Rate Limiter)│  │ Graph Engine)│  │  (Port 8000) │ │
 │  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘  └──────┬──────┘ │
 │         │                 │                 │                 │        │
@@ -82,9 +74,3 @@ The **Secure GraphRAG Knowledge Intelligence System** implements a hybrid Graph-
 │  └──────────────────────────────────────────────────────────────────┘  │
 └────────────────────────────────────────────────────────────────────────┘
 ```
-
-- **PostgreSQL**: User credentials, profiles, saved investigations, usage tracking, subscriptions, feedback, query history (persistent relational state).
-- **Redis**: Sliding-window rate limiting tokens, transient locks, and cache coordination.
-- **Neo4j**: Knowledge graph with STIX 2.1 threat intelligence entities and relationships.
-- **FastAPI Backend**: GraphRAG engine, LLM orchestration, API endpoints, authentication.
-- **Next.js Frontend**: 15-route production UI with login, dashboard, billing, observability, and admin pages.

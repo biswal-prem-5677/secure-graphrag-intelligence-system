@@ -160,10 +160,10 @@ Outputs are isolated per run under `evaluation/results/runs/<run_id>/` and summa
 | **2-Hop Recall (`Actor → SW → Tech`)** | **63.0%** | 3.7% | 3.0% |
 | **3-Hop Recall (`Actor → SW → Tech ← Mit`)** | **60.8%** | 0.0% | 0.0% |
 | **Set Intersection Recall** | **94.8%** | 34.2% | 5.6% |
-| **Task Completion Rate** | **56.4%** | 8.5% | 0.9% |
-| **Generation Faithfulness (Answered)** | 0.80 | 1.00 | 1.00 |
+| **Task Completion Rate** | **43.6%** | 6.8% | 0.9% |
+| **Generation Faithfulness (Answered)** | 0.62 | 0.91 | 0.93 |
 | **Refusal F1 (Ungrounded Queries)** | **0.93** | 0.00 | 0.00 |
-| **Latency P95** | 262.6 ms | 356.5 ms | 20.6 ms |
+| **Latency P95** | 204.3 ms | 111.0 ms | 9.2 ms |
 <!-- BENCHMARK_TABLE_END -->
 
 ---
@@ -189,7 +189,7 @@ python evaluation/runners/run_full_eval.py
 
 ## Test Suite
 
-Execute the complete suite of 108 unit, integration, scale/concurrency, Neo4j lifecycle, and multi-user isolation security tests:
+Execute the complete suite of 148 unit, integration, scale/concurrency, Neo4j lifecycle, and multi-user isolation security tests:
 ```bash
 pytest backend/tests/ -v
 ```
