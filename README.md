@@ -116,7 +116,7 @@ Populate Neo4j with the Official MITRE ATT&CK® Enterprise v20.1 STIX 2.1 bundle
 python scripts/ingest_attack.py --neo4j
 
 # Inside Docker:
-docker compose exec backend python scripts/ingest_attack.py --neo4j
+docker compose exec backend python /app/scripts/ingest_attack.py --neo4j
 ```
 
 ---
@@ -161,9 +161,9 @@ Outputs are isolated per run under `evaluation/results/runs/<run_id>/` and summa
 | **3-Hop Recall (`Actor → SW → Tech ← Mit`)** | **98.9%** | 0.0% | 0.0% |
 | **Set Intersection Recall** | **100.0%** | 34.2% | 5.6% |
 | **Task Completion Rate** | **98.3%** | 6.8% | 0.9% |
-| **Generation Faithfulness (Answered)** | 0.98 | 0.91 | 0.93 |
+| **Generation Faithfulness (Answered)** | 0.99 | 0.91 | 0.93 |
 | **Refusal F1 (Ungrounded Queries)** | **0.93** | 0.00 | 0.00 |
-| **Latency P95** | 664.9 ms | 304.4 ms | 32.5 ms |
+| **Latency P95** | 516.9 ms | 273.0 ms | 26.3 ms |
 <!-- BENCHMARK_TABLE_END -->
 
 ---
@@ -189,7 +189,7 @@ python evaluation/runners/run_full_eval.py
 
 ## Test Suite
 
-Execute the complete suite of 148 unit, integration, scale/concurrency, Neo4j lifecycle, and multi-user isolation security tests:
+Execute the complete suite of 149 unit, integration, scale/concurrency, Neo4j lifecycle, and multi-user isolation security tests:
 ```bash
 pytest backend/tests/ -v
 ```

@@ -31,7 +31,7 @@ async def health_check() -> HealthResponse:
     """Liveness probe: verifies the API service is up and responsive."""
     return HealthResponse(
         status="healthy",
-        version="1.0.0",
+        version="1.7.0",
         llm_provider=settings.LLM_PROVIDER,
         neo4j_connected=neo4j_client.is_connected,
     )

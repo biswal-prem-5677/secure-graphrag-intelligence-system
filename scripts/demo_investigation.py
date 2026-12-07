@@ -115,8 +115,8 @@ async def run_demo():
             "hops": 3,
         },
         {
-            "title": "CASE 3: Anti-Hallucination Guardrail Intercepting Ungrounded Adversarial Query",
-            "query": "Which alien botnet did APT29 deploy in 2029?",
+            "title": "CASE 3: Anti-Hallucination Guardrail Intercepting Ungrounded Query (Empty Retrieval)",
+            "query": "What alien malware did non-existent syndicate Omega999 deploy in 2029?",
             "hops": 2,
         },
     ]

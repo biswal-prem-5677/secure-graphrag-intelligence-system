@@ -1,5 +1,7 @@
 """
 ContextBuilder: Formats graph nodes, paths, and evidence records into prompt context with strict trust boundaries.
+Allocates balanced character budgets across Entities, Relationship Paths, and Evidence Records so
+high-fanout node lists never starve relationship paths or primary citations.
 """
 from __future__ import annotations
 
@@ -21,42 +23,71 @@ class ContextBuilder:
         if not graph_data.nodes and not relationship_paths:
             return "NO RELEVANT KNOWLEDGE GRAPH SUBGRAPH FOUND."
 
+        max_chars = max(200, max_token_budget * 4)
+        node_budget = int(max_chars * 0.28)
+        path_budget = int(max_chars * 0.44)
+        ev_budget = max_chars - node_budget - path_budget
+        truncated = False
+
         sections: List[str] = []
 
-        # Section 1: Discovered Entities
+        # Section 1: Discovered Entities (bounded share so paths & evidence always fit)
         entity_lines = ["### DISCOVERED ENTITIES IN KNOWLEDGE BASE:"]
-        for node in graph_data.nodes:
+        used = len(entity_lines[0])
+        for idx, node in enumerate(graph_data.nodes):
             clean_name = sanitize_graph_content(node.name)
-            entity_lines.append(f"- **{clean_name}** [{node.label}] `(ID: {node.id})`")
+            line = f"- **{clean_name}** [{node.label}] `(ID: {node.id})`"
+            if used + len(line) + 1 > node_budget and idx > 0:
+                entity_lines.append(f"... ({len(graph_data.nodes) - idx} more entities omitted)")
+                truncated = True
+                break
+            entity_lines.append(line)
+            used += len(line) + 1
         sections.append("\n".join(entity_lines))
 
         # Section 2: Verified Relationship Paths
         if relationship_paths:
             path_lines = ["\n### VERIFIED RELATIONSHIP PATHS:"]
-            for step in relationship_paths:
+            used = len(path_lines[0])
+            for idx, step in enumerate(relationship_paths):
                 clean_src = sanitize_graph_content(step.source)
                 clean_rel = sanitize_graph_content(step.relation)
                 clean_tgt = sanitize_graph_content(step.target)
-                path_lines.append(f"- ({clean_src}) --[{clean_rel}]--> ({clean_tgt})")
+                line = f"- ({clean_src}) --[{clean_rel}]--> ({clean_tgt})"
+                if used + len(line) + 1 > path_budget and idx > 0:
+                    path_lines.append(f"... ({len(relationship_paths) - idx} more paths omitted)")
+                    truncated = True
+                    break
+                path_lines.append(line)
+                used += len(line) + 1
             sections.append("\n".join(path_lines))
 
         # Section 3: Primary Evidence & Reports
         if evidence_records:
             evidence_lines = ["\n### CORROBORATING EVIDENCE & REPORTS:"]
-            for ev in evidence_records:
+            used = len(evidence_lines[0])
+            summary_cap = min(220, max(80, ev_budget // 3))
+            for idx, ev in enumerate(evidence_records):
                 clean_title = sanitize_graph_content(ev.title)
                 clean_summary = sanitize_graph_content(ev.summary)
-                evidence_lines.append(
-                    f"- **[{ev.source_id}]** `{clean_title}` (Confidence: {ev.confidence:.2f}) -> {clean_summary}"
-                )
+                if len(clean_summary) > summary_cap:
+                    clean_summary = clean_summary[:summary_cap].rstrip() + "..."
+                line = f"- **[{ev.source_id}]** `{clean_title}` (Confidence: {ev.confidence:.2f}) -> {clean_summary}"
+                if used + len(line) + 1 > ev_budget and idx > 0:
+                    evidence_lines.append(f"... ({len(evidence_records) - idx} more records omitted)")
+                    truncated = True
+                    break
+                evidence_lines.append(line)
+                used += len(line) + 1
             sections.append("\n".join(evidence_lines))
 
         full_context = "\n".join(sections)
+        suffix = "\n... [Context truncated to fit token budget]"
 
-        # Context Budget Enforcement (~4 chars per token)
-        max_chars = max_token_budget * 4
         if len(full_context) > max_chars:
-            full_context = full_context[:max_chars] + "\n... [Context truncated to fit token budget]"
+            full_context = full_context[:max_chars] + suffix
+        elif truncated:
+            full_context = full_context + suffix
 
         return full_context
 

@@ -22,3 +22,26 @@ def test_context_budget_enforcement():
     ctx = context_builder.build_context(graph, paths, evidence, max_token_budget=200)
     assert len(ctx) <= 1000
     assert "... [Context truncated to fit token budget]" in ctx
+
+
+def test_context_builder_balanced_sections_preserve_paths_and_evidence():
+    """Large entity counts must not starve relationship paths or evidence citations from the prompt."""
+    nodes = [GraphNode(id=f"T{1000+i}", name=f"Technique AlphaBravoCharlie {i}", label="Technique") for i in range(250)]
+    graph = GraphData(nodes=nodes, edges=[])
+    paths = [RelationshipStep(source="APT28", relation="USES", target="Mimikatz")]
+    evidence = [
+        EvidenceRecord(
+            source_id="MITRE-REL-G0007-S0002",
+            title="MITRE ATT&CK G0007 -> S0002",
+            source_type="MITRE STIX Relationship",
+            confidence=0.95,
+            summary="APT28 uses Mimikatz during credential access operations.",
+        )
+    ]
+
+    ctx = context_builder.build_context(graph, paths, evidence, max_token_budget=1500)
+    assert "### DISCOVERED ENTITIES IN KNOWLEDGE BASE:" in ctx
+    assert "### VERIFIED RELATIONSHIP PATHS:" in ctx
+    assert "(APT28) --[USES]--> (Mimikatz)" in ctx
+    assert "### CORROBORATING EVIDENCE & REPORTS:" in ctx
+    assert "MITRE-REL-G0007-S0002" in ctx

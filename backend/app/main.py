@@ -76,7 +76,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 app = FastAPI(
     title="Secure GraphRAG Knowledge Intelligence System",
     description="Production-grade GraphRAG cybersecurity threat-intelligence investigation platform with grounded reasoning, multi-hop traversal, and explainable confidence scoring.",
-    version="1.0.0",
+    version="1.7.0",
     lifespan=lifespan,
     docs_url=None if settings.ENVIRONMENT == "production" else "/docs",
     redoc_url=None if settings.ENVIRONMENT == "production" else "/redoc",
@@ -104,7 +104,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     errs = jsonable_encoder(exc.errors())
     logger.warning("request_validation_failed", errors=errs, url=str(request.url))
     return JSONResponse(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status_code=getattr(status, "HTTP_422_UNPROCESSABLE_CONTENT", 422),
         content={"error": "Validation Error", "detail": "Invalid payload", "errors": errs},
     )
 

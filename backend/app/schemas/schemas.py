@@ -208,7 +208,7 @@ class EntityGraphResponse(BaseModel):
 
 class HealthResponse(BaseModel):
     status: str = "healthy"
-    version: str = "1.0.0"
+    version: str = "1.7.0"
     llm_provider: Optional[str] = None
     neo4j_connected: Optional[bool] = None
 

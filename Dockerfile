@@ -19,6 +19,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copy backend application source
 COPY backend /app/backend
 COPY evaluation /app/evaluation
+COPY scripts /app/scripts
 
 # Non-root security user
 RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
