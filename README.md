@@ -1,3 +1,5 @@
+<p align="center"><img src="https://raw.githubusercontent.com/biswal-prem-5677/secure-graphrag-intelligence-system/main/assets/banner.svg" alt="Secure GraphRAG Intelligence" width="100%"/></p>
+
 # Secure GraphRAG Knowledge Intelligence System
 
 [![CI Build](https://github.com/biswal-prem-5677/secure-graphrag-intelligence-system/actions/workflows/ci.yml/badge.svg)](https://github.com/biswal-prem-5677/secure-graphrag-intelligence-system/actions)
