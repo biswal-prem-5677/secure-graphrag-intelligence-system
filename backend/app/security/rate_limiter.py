@@ -7,6 +7,7 @@ Development: Falls back to in-memory if Redis URL is not set.
 """
 from __future__ import annotations
 
+import ipaddress
 import time
 from collections import defaultdict
 from threading import Lock
@@ -148,19 +149,48 @@ class RateLimiter:
             return max(0, int(self.window_seconds - (now - oldest)))
 
 
+def _is_trusted_proxy(remote_host: str) -> bool:
+    """Verify whether the immediate TCP peer is a configured trusted reverse proxy."""
+    if not remote_host or remote_host == "unknown":
+        return False
+    try:
+        peer_ip = ipaddress.ip_address(remote_host)
+    except ValueError:
+        return remote_host in settings.trusted_proxy_ips
+
+    for entry in settings.trusted_proxy_ips:
+        try:
+            if "/" in entry:
+                if peer_ip in ipaddress.ip_network(entry, strict=False):
+                    return True
+            elif peer_ip == ipaddress.ip_address(entry):
+                return True
+        except ValueError:
+            if remote_host == entry:
+                return True
+    return False
+
+
 def get_rate_limit_key(request: Request, username: Optional[str] = None) -> str:
-    """Get rate limit key - prefer username, fall back to IP."""
+    """Get rate limit key — prefer username, only trust X-Forwarded-For from configured proxies."""
     if username:
-        return f"user:{username}"
+        return f"user:{username.lower()}"
+    client_host = request.client.host if request.client else "unknown"
     forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        # Take last IP (client) if there are multiple
-        ip = forwarded.split(",")[-1].strip()
-        # Remove port if present
-        if ":" in ip:
-            ip = ip.rsplit(":", 1)[0]
-        return f"ip:{ip}"
-    return f"ip:{request.client.host if request.client else 'unknown'}"
+    if forwarded and _is_trusted_proxy(client_host):
+        # Walk right-to-left skipping trusted proxies so spoofed leftmost XFF headers are ignored
+        parts = [p.strip() for p in forwarded.split(",") if p.strip()]
+        for raw_ip in reversed(parts):
+            ip_clean = raw_ip
+            if ip_clean.count(":") == 1 and "." in ip_clean:
+                ip_clean = ip_clean.rsplit(":", 1)[0]
+            try:
+                ipaddress.ip_address(ip_clean)
+            except ValueError:
+                continue
+            if not _is_trusted_proxy(ip_clean):
+                return f"ip:{ip_clean}"
+    return f"ip:{client_host}"
 
 
 def check_rate_limit(request: Request, limiter: RateLimiter, username: Optional[str] = None) -> None:

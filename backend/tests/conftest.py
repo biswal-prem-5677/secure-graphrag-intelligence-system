@@ -26,15 +26,36 @@ os.environ["NEO4J_URI"] = "bolt://localhost:7687"
 os.environ["NEO4J_USER"] = "neo4j"
 os.environ["NEO4J_PASSWORD"] = "graphrag_secure_2024"
 os.environ["MAX_CONTEXT_TOKENS"] = "2000"
-
-
 os.environ["DATABASE_URL"] = "sqlite:///./data/test_secure_graphrag.db"
 os.environ["SEED_DEFAULT_USERS"] = "true"
+
+# Precompute bcrypt hashes ONCE at test-session import instead of 15x per test (~95% speedup)
+from app.security.auth import hash_password as _hash_pw
+
+_CACHED_ADMIN_HASH = _hash_pw(os.environ["DEFAULT_ADMIN_PASSWORD"])
+_CACHED_ANALYST_HASH = _hash_pw(os.environ["DEFAULT_USER_PASSWORD"])
+_CACHED_UNIT_HASH = _hash_pw("TestPass123!")
+
+_UNIT_TEST_USERS = [
+    "billing_analyst",
+    "analyst_prod",
+    "analyst_1",
+    "analyst_2",
+    "analyst_fb",
+    "user_a",
+    "user_b",
+    "analyst_concise",
+    "user_gdpr",
+    "user_test",
+    "user_1",
+    "user_2",
+    "user_x",
+]
 
 
 @pytest.fixture(autouse=True)
 def reset_test_state():
-    """Clear query cache, reset database tables, and re-seed default test users."""
+    """Clear query cache, reset database tables, and re-seed default test users quickly."""
     try:
         from app.cache.cache import query_cache
         query_cache.clear()
@@ -53,7 +74,6 @@ def reset_test_state():
             DBUserMemory,
             DBUserUsage,
         )
-        from app.security.auth import seed_default_users
 
         init_db()
         db = SessionLocal()
@@ -66,41 +86,22 @@ def reset_test_state():
             db.query(DBSubscription).delete()
             db.query(DBProfile).delete()
             db.query(DBUser).delete()
+            db.add(DBUser(id="seed-admin-uuid", username="admin", role="admin", hashed_password=_CACHED_ADMIN_HASH, disabled=False))
+            db.add(DBUser(id="seed-analyst-uuid", username="analyst", role="analyst", hashed_password=_CACHED_ANALYST_HASH, disabled=False))
+            for uname in _UNIT_TEST_USERS:
+                db.add(
+                    DBUser(
+                        id=f"test-uuid-{uname}",
+                        username=uname,
+                        role="analyst",
+                        hashed_password=_CACHED_UNIT_HASH,
+                        email=f"{uname}@test.local",
+                        disabled=False,
+                    )
+                )
             db.commit()
         finally:
             db.close()
-
-        seed_default_users()
-
-        from app.models.user import User, UserRole, user_store
-        from app.security.auth import hash_password
-        import uuid
-        unit_test_users = [
-            "billing_analyst",
-            "analyst_prod",
-            "analyst_1",
-            "analyst_2",
-            "analyst_fb",
-            "user_a",
-            "user_b",
-            "analyst_concise",
-            "user_gdpr",
-            "user_test",
-            "user_1",
-            "user_2",
-            "user_x",
-        ]
-        for uname in unit_test_users:
-            if not user_store.user_exists(uname):
-                user_store.add_user(
-                    User(
-                        id=f"test-uuid-{uname}",
-                        username=uname,
-                        role=UserRole.analyst,
-                        hashed_password=hash_password("TestPass123!"),
-                        email=f"{uname}@test.local",
-                    )
-                )
     except Exception:
         pass
 
@@ -111,4 +112,3 @@ def reset_test_state():
         query_cache.clear()
     except Exception:
         pass
-

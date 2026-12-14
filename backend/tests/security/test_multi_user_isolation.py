@@ -186,7 +186,7 @@ def test_user_memory_cross_user_isolation(auth_tokens):
         headers=auth_tokens["headers_b"],
     )
     assert bob_mem.status_code == 200
-    bob_mem_id = bob_mem.json()["id"]
+    assert bob_mem.json()["id"]
 
     # Alice lists memory -> sees Python, not Rust
     alice_list = client.get("/api/v1/memory/", headers=auth_tokens["headers_a"])

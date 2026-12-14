@@ -1,0 +1,23 @@
+{
+  "fit_method": "sklearn.linear_model.LogisticRegression (C=2.0, L2)",
+  "fit_dataset": "verifier_claims_160.jsonl[:60] (dev split only, seed=42; templated ATT&CK claims)",
+  "fit_timestamp": "2026-12-07T08:38:27.033503+00:00",
+  "dev_sample_count": 87,
+  "dev_brier_score": 0.0176,
+  "feature_names": [
+    "faithfulness_score",
+    "path_density",
+    "ev_signal",
+    "node_density",
+    "entity_coverage"
+  ],
+  "coefficients": [
+    4.385175,
+    0.082477,
+    1.842317,
+    0.010983,
+    0.473069
+  ],
+  "intercept": -5.008036,
+  "caveat": "Fitted on templated ATT&CK dev claims + synthetic degraded-support perturbations; re-fit on human-labeled real-LLM claims when live LLM runs are executed."
+}

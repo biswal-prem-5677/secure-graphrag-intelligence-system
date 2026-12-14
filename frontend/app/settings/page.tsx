@@ -21,7 +21,7 @@ export default function SettingsPage() {
             llm_provider: "unknown",
             neo4j_connected: false,
             cache_size: 0,
-            version: "1.0.0",
+            version: "1.8.0",
           }
         )
       )
@@ -31,7 +31,7 @@ export default function SettingsPage() {
           llm_provider: "unknown",
           neo4j_connected: false,
           cache_size: 0,
-          version: "1.0.0",
+          version: "1.8.0",
         })
       );
   }, []);

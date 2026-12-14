@@ -1,19 +1,44 @@
 """
-ConfidenceScorer: Platt-calibrated continuous confidence scoring engine combining verifier grounding,
-graph path density, evidence provenance quality, and entity coverage.
+ConfidenceScorer: Logistic confidence calibration scoring engine fitted on the 60-claim dev split
+via scripts/fit_confidence.py (combining verifier faithfulness, graph path density,
+evidence provenance confidence, node density, and entity coverage).
 """
 from __future__ import annotations
 
+import json
 import math
-from typing import List, Tuple
+from pathlib import Path
+from typing import Dict, List, Tuple
 from app.schemas.schemas import ConfidenceLevel, EvidenceRecord, GraphData, RelationshipStep
+
+_WEIGHTS_PATH = Path(__file__).resolve().parent / "confidence_weights.json"
+_DEFAULT_COEFFS = [4.385175, 0.082477, 1.842317, 0.010983, 0.473069]
+_DEFAULT_INTERCEPT = -5.008036
 
 
 class ConfidenceScorer:
-    """Computes continuous Platt-calibrated confidence probabilities and discrete operational levels."""
+    """Computes logistic-calibrated confidence probabilities and discrete operational levels."""
 
-    def __init__(self) -> None:
+    def __init__(self, weights_path: Path = _WEIGHTS_PATH) -> None:
         self.last_score: float = 0.0
+        self.coefficients: List[float] = list(_DEFAULT_COEFFS)
+        self.intercept: float = _DEFAULT_INTERCEPT
+        self.fit_metadata: Dict[str, object] = {}
+
+        if weights_path.exists():
+            try:
+                data = json.loads(weights_path.read_text(encoding="utf-8"))
+                coefs = data.get("coefficients")
+                if isinstance(coefs, list) and len(coefs) == 5:
+                    self.coefficients = [float(c) for c in coefs]
+                    self.intercept = float(data.get("intercept", _DEFAULT_INTERCEPT))
+                    self.fit_metadata = {
+                        "fit_method": data.get("fit_method"),
+                        "fit_dataset": data.get("fit_dataset"),
+                        "dev_brier_score": data.get("dev_brier_score"),
+                    }
+            except Exception:
+                pass
 
     @staticmethod
     def _sigmoid(z: float) -> float:
@@ -30,10 +55,12 @@ class ConfidenceScorer:
         is_insufficient_answer: bool = False,
     ) -> Tuple[float, ConfidenceLevel, str]:
         """
-        Compute calibrated confidence probability p in [0.0, 1.0] using measured pipeline signals:
+        Compute calibrated confidence probability p in [0.0, 1.0] using LogisticRegression
+        weights fitted on the dev split over:
           - verifier_support (faithfulness_score)
           - path_density (normalized count of verified relationship transitions)
           - evidence_quality (mean source confidence scaled by citation coverage)
+          - node_density (normalized count of resolved nodes)
           - entity_coverage (ratio of resolved entities / graph nodes)
         """
         if is_insufficient_answer or not graph_data.nodes:
@@ -56,15 +83,14 @@ class ConfidenceScorer:
         else:
             ev_signal = 0.0
 
-        # Platt logistic linear combination calibrated on grounded graph verification signals
-        logit = (
-            2.6 * float(faithfulness_score)
-            + 1.3 * path_density
-            + 1.4 * ev_signal
-            + 0.7 * node_density
-            + 0.4 * float(entity_coverage)
-            - 3.4
-        )
+        features = [
+            float(faithfulness_score),
+            float(path_density),
+            float(ev_signal),
+            float(node_density),
+            float(entity_coverage),
+        ]
+        logit = sum(w * x for w, x in zip(self.coefficients, features)) + self.intercept
         prob = round(self._sigmoid(logit), 4)
         self.last_score = prob
 

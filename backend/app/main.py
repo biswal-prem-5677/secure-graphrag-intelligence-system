@@ -1,6 +1,6 @@
 """
 Secure GraphRAG Knowledge Intelligence System - Main Application Entrypoint.
-Production-grade GraphRAG cybersecurity threat-intelligence investigation platform with grounded reasoning, multi-hop traversal, and explainable confidence scoring.
+Security-hardened GraphRAG cybersecurity threat-intelligence investigation platform with grounded reasoning, multi-hop traversal, and explainable confidence scoring.
 """
 from __future__ import annotations
 
@@ -75,8 +75,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 app = FastAPI(
     title="Secure GraphRAG Knowledge Intelligence System",
-    description="Production-grade GraphRAG cybersecurity threat-intelligence investigation platform with grounded reasoning, multi-hop traversal, and explainable confidence scoring.",
-    version="1.7.0",
+    description="Security-hardened GraphRAG cybersecurity threat-intelligence investigation platform with grounded reasoning, multi-hop traversal, and explainable confidence scoring.",
+    version="1.8.0",
     lifespan=lifespan,
     docs_url=None if settings.ENVIRONMENT == "production" else "/docs",
     redoc_url=None if settings.ENVIRONMENT == "production" else "/redoc",

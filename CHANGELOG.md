@@ -2,6 +2,29 @@
 
 All notable changes to the **Secure GraphRAG Knowledge Intelligence System** are documented in this file.
 
+## [1.8.0] - 2026-12-07
+
+### Added (Security Hardening, Equal-Budget Real-LLM Evaluation Harness, Dev-Fitted Confidence & CI Real Stack)
+- **Cookie-Backed Session Auth & Hardened Registration (`backend/app/security/auth.py`, `backend/app/api/auth.py`, `frontend/`)**:
+  - Replaced `python-jose` / `ecdsa` CVEs with `PyJWT` (`pyjwt[crypto]>=2.15.0`) and removed `localStorage` JWT storage across all frontend pages in favor of `httpOnly`, `SameSite=Lax`, `Path=/` cookies (`credentials: "include"` + `/api/v1/auth/logout` cookie revocation).
+  - Added `RESERVED_USERNAMES` case-insensitive blocking, invite-code gating (`REGISTRATION_INVITE_CODE`), and production closed-registration defaults (`ALLOW_PUBLIC_REGISTRATION=false`).
+- **Role-Based Quota & Proxy-Safe Rate Limiting (`backend/app/models/usage.py`, `backend/app/security/rate_limiter.py`)**:
+  - Removed the name-based `"eval_user"` / `"eval_runner"` quota bypass; quotas derive strictly from verified `DBUser.role == "admin"` or `PlanTier.enterprise` (`get_daily_limit` safely falls back to free tier on unknown IDs).
+  - Restricted `X-Forwarded-For` IP extraction in `get_rate_limit_key()` exclusively to peers inside `TRUSTED_PROXY_IPS` (CIDR/IP right-to-left parsing).
+- **Dev-Fitted Logistic Confidence (`scripts/fit_confidence.py`, `backend/app/evaluation/confidence_weights.json`)**:
+  - Fitted `LogisticRegression` calibration weights on the 60-claim dev split only (`backend/app/evaluation/confidence.py` loads `confidence_weights.json`), achieving `0.0159` Brier Score and `0.0748` ECE on the 100-claim held-out templated split (`run_verifier_calibration_eval.py`).
+- **Equal-Budget & Real-LLM Benchmark Support (`evaluation/runners/run_vector_baseline.py`, `run_real_llm_verifier_eval.py`)**:
+  - Updated BM25 and Dense Vector baselines to operate under an equal `retrieval_token_budget` (`1200` tokens ≈ `4,800` chars), support optional live LLM providers (`--provider gemini|groq|openai|ollama`) and neural embeddings (`sentence-transformers/all-MiniLM-L6-v2` with explicit `tfidf-lsa-128d-offline` fallback), and record exact `llm_provider`, `llm_model`, `embedding_model`, `is_real_llm_benchmark`, LF-normalized `dataset_sha256` (`fcba70d00bfdab3d`), and `git_sha` in every run config.
+  - Added `evaluation/runners/run_real_llm_verifier_eval.py` for sampling >= 100 live LLM CTI claims and exporting human-annotation CSVs.
+- **CI Real Stack, Supply Chain & Compose Profiles (`.github/workflows/ci.yml`, `codeql.yml`, `docker-compose.yml`, `docker-compose.demo.yml`)**:
+  - Added Ruff linting, `>= 70%` pytest coverage floor, `Neo4j 5.20` + `PostgreSQL 16` + `Redis 7` CI service containers (`backend/tests/integration/test_live_stack.py`), hard-fail `gitleaks`, `pip-audit`, `npm audit --audit-level=high`, and GitHub CodeQL analysis.
+  - Removed database host ports from default production `docker-compose.yml` and added `docker-compose.demo.yml` for one-command local demo startup.
+  - Precomputed static test password hashes once at import in `backend/tests/conftest.py`, cutting full suite runtime to ~47s across `155` local tests (`81.8%` coverage), plus `backend/tests/security/test_hardening_fixes.py`.
+
+### Changed
+- **Documentation & Line-Ending Normalization (`.gitattributes`, `README.md`, `docs/*.md`, `backend/app/api/admin.py`, `.env.example`)**:
+  - Replaced `"Production-grade"` claims and dynamic-metric stubs (`admin.py`, `admin/quality/page.tsx`) with machine-synced JSON summaries, explicitly labeled all mock-provider benchmark numbers as mock sanity checks, synchronized P95 latency (`455.5 ms`) and LF-normalized dataset hashes (`fcba70d00bfdab3d`), enforced LF checkouts in `.gitattributes`, bumped version to `1.8.0`, and removed stale `backend/evaluation/` package duplicates.
+
 ## [1.7.0] - 2026-12-06
 
 ### Added (Audit Remediation — Phases 5 & 6: CI Quality Gates, Security Regression Suite & Documentation Alignment)

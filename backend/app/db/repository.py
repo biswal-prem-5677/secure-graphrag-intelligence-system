@@ -7,6 +7,7 @@ import json
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.db.database import SessionLocal
 from app.db.models import (
@@ -50,7 +51,7 @@ class UserRepository:
             db = SessionLocal()
             close = True
         try:
-            return db.query(DBUser).filter(DBUser.username == username).first()
+            return db.query(DBUser).filter(func.lower(DBUser.username) == username.lower()).first()
         finally:
             if close:
                 db.close()

@@ -66,10 +66,37 @@ class LoginRequest(BaseModel):
     password: str = Field(..., min_length=1, max_length=200)
 
 
+RESERVED_USERNAMES = {
+    "admin",
+    "administrator",
+    "root",
+    "system",
+    "superuser",
+    "sysadmin",
+    "staff",
+    "support",
+    "security",
+    "eval_user",
+    "eval_runner",
+    "api",
+    "null",
+    "undefined",
+    "moderator",
+}
+
+
 class RegisterRequest(BaseModel):
     username: str = Field(..., min_length=3, max_length=50, pattern=r"^[a-zA-Z0-9_-]+$")
     password: str = Field(..., min_length=8, max_length=100)
     email: Optional[str] = Field(default=None, max_length=255)
+    invite_code: Optional[str] = Field(default=None, max_length=128)
+
+    @field_validator("username")
+    @classmethod
+    def validate_username_not_reserved(cls, v: str) -> str:
+        if v.strip().lower() in RESERVED_USERNAMES:
+            raise ValueError("Username is reserved and cannot be registered")
+        return v.strip()
 
     @field_validator("email")
     @classmethod
@@ -208,7 +235,7 @@ class EntityGraphResponse(BaseModel):
 
 class HealthResponse(BaseModel):
     status: str = "healthy"
-    version: str = "1.7.0"
+    version: str = "1.8.0"
     llm_provider: Optional[str] = None
     neo4j_connected: Optional[bool] = None
 

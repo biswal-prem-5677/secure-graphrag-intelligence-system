@@ -12,7 +12,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 from typing import Generator
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import sessionmaker, Session
 from app.core.config import settings
 from app.core.logging import get_logger
@@ -48,9 +49,6 @@ engine_kwargs: dict = {
 if not db_url.startswith("sqlite"):
     engine_kwargs["pool_size"] = settings.DB_POOL_SIZE
     engine_kwargs["max_overflow"] = settings.DB_POOL_MAX_OVERFLOW
-
-from sqlalchemy import create_engine, event
-from sqlalchemy.engine import Engine
 
 engine = create_engine(db_url, **engine_kwargs)
 

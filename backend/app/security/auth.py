@@ -1,15 +1,15 @@
 """
-Authentication and authorization utilities: native bcrypt hashing, JWT issuance, and user dependencies.
+Authentication and authorization utilities: native bcrypt hashing, PyJWT issuance, and Bearer/cookie auth.
 """
 from __future__ import annotations
 
-import os
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 import bcrypt
-from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from jose import JWTError, jwt
+from fastapi import Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+import jwt
+from jwt.exceptions import PyJWTError
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.models.user import User, UserRole, user_store
@@ -45,10 +45,10 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
 
 
 def decode_token(token: str) -> dict:
-    """Decode and validate a JWT token."""
+    """Decode and validate a JWT token using PyJWT."""
     try:
         return jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
-    except JWTError as e:
+    except PyJWTError as e:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired token",
@@ -57,17 +57,19 @@ def decode_token(token: str) -> dict:
 
 
 async def get_current_user(
+    request: Request,
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_scheme),
 ) -> User:
-    """FastAPI dependency: extract and validate the current user from JWT."""
-    if not credentials:
+    """FastAPI dependency: validate current user from Bearer header OR httpOnly access_token cookie."""
+    token = credentials.credentials if credentials else request.cookies.get("access_token")
+    if not token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Missing authentication credentials",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    payload = decode_token(credentials.credentials)
-    username: str = payload.get("sub")
+    payload = decode_token(token)
+    username: Optional[str] = payload.get("sub")
     if not username:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -139,7 +141,3 @@ def seed_default_users(force: bool = False) -> None:
             logger.info("default_user_created")
     except Exception as e:
         logger.warning("seed_default_users_failed", error=str(e))
-
-
-
-

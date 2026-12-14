@@ -4,15 +4,15 @@ import sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent.parent
-sys.path.insert(0, str(root / "final_project" / "backend"))
-sys.path.insert(0, str(root / "final_project"))
+sys.path.insert(0, str(root / "backend"))
+sys.path.insert(0, str(root))
 
 from app.schemas.schemas import QueryRequest
 from app.services.query_service import query_service
 
 
 async def run_confidence_evaluation() -> dict:
-    data_file = root / "final_project" / "evaluation" / "datasets" / "confidence_eval.jsonl"
+    data_file = root / "evaluation" / "datasets" / "confidence_eval.jsonl"
     if not data_file.exists():
         data_file = Path("evaluation/datasets/confidence_eval.jsonl")
 
@@ -28,7 +28,11 @@ async def run_confidence_evaluation() -> dict:
 
     correct = 0
     for c in cases:
-        resp = await query_service.execute_query(QueryRequest(query=c["query"]))
+        resp = await query_service.execute_query(
+            QueryRequest(query=c["query"]),
+            user_id="eval_user",
+            user_role="admin",
+        )
         match = (resp.confidence.value == c["expected_tier"])
         if match:
             correct += 1
@@ -41,4 +45,4 @@ async def run_confidence_evaluation() -> dict:
 
 
 if __name__ == "__main__":
-    asyncio.run(run_confidence_eval())
+    asyncio.run(run_confidence_evaluation())

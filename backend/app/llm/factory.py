@@ -4,6 +4,7 @@ Factory to instantiate the active LLM provider based on application configuratio
 from __future__ import annotations
 
 from app.core.config import settings
+from app.core.logging import get_logger
 from app.llm.fallback_provider import FallbackMultiProvider
 from app.llm.gemini_provider import GeminiProvider
 from app.llm.groq_provider import GroqProvider
@@ -11,6 +12,8 @@ from app.llm.mock_provider import MockLLMProvider
 from app.llm.ollama_provider import OllamaProvider
 from app.llm.openai_provider import OpenAIProvider
 from app.llm.provider import BaseLLMProvider
+
+logger = get_logger("llm_factory")
 
 
 def get_llm_provider() -> BaseLLMProvider:

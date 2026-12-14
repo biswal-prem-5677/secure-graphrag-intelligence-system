@@ -7,16 +7,21 @@ export default function LoginPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [email, setEmail] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<string | null>(null);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const savedUser = localStorage.getItem("auth_username");
-      if (savedUser) setCurrentUser(savedUser);
-    }
+    fetch("/api/v1/auth/me", { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.username) setCurrentUser(data.username);
+      })
+      .catch(() => {
+        /* unauthenticated */
+      });
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -27,13 +32,19 @@ export default function LoginPage() {
 
     const endpoint = isRegister ? "/api/v1/auth/register" : "/api/v1/auth/login";
     const payload = isRegister
-      ? { username: username.trim(), password, email: email.trim() || undefined }
+      ? {
+          username: username.trim(),
+          password,
+          email: email.trim() || undefined,
+          invite_code: inviteCode.trim() || undefined,
+        }
       : { username: username.trim(), password };
 
     try {
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify(payload),
       });
 
@@ -42,15 +53,12 @@ export default function LoginPage() {
         throw new Error(data.detail || "Authentication failed. Please check credentials.");
       }
 
-      if (data.access_token) {
-        localStorage.setItem("auth_token", data.access_token);
-        localStorage.setItem("auth_username", data.username);
-        localStorage.setItem("auth_role", data.role || "analyst");
+      if (data.username) {
         setCurrentUser(data.username);
-        setSuccess(isRegister ? "Account created and session authenticated!" : "Logged in successfully!");
+        setSuccess(isRegister ? "Account created and authenticated via HttpOnly session cookie!" : "Signed in successfully!");
         setTimeout(() => {
           window.location.href = "/dashboard";
-        }, 1000);
+        }, 800);
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Authentication error occurred.");
@@ -59,12 +67,15 @@ export default function LoginPage() {
     }
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem("auth_token");
-    localStorage.removeItem("auth_username");
-    localStorage.removeItem("auth_role");
+  const handleLogout = async () => {
+    await fetch("/api/v1/auth/logout", {
+      method: "POST",
+      credentials: "include",
+    }).catch(() => {
+      /* noop */
+    });
     setCurrentUser(null);
-    setSuccess("Session logged out successfully.");
+    setSuccess("Session logged out and HttpOnly cookie cleared.");
   };
 
   return (
@@ -74,7 +85,7 @@ export default function LoginPage() {
         <p>
           {currentUser
             ? `Authenticated as ${currentUser}`
-            : "Sign in or register to access private investigations, memory, and analytics"}
+            : "Sign in or register using secure HttpOnly session cookies"}
         </p>
       </div>
 
@@ -153,16 +164,28 @@ export default function LoginPage() {
                 </div>
 
                 {isRegister && (
-                  <div className="form-group">
-                    <label className="form-label">Email Address (Optional)</label>
-                    <input
-                      className="form-input"
-                      type="email"
-                      placeholder="analyst@domain.com"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                    />
-                  </div>
+                  <>
+                    <div className="form-group">
+                      <label className="form-label">Email Address (Optional)</label>
+                      <input
+                        className="form-input"
+                        type="email"
+                        placeholder="analyst@domain.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Invite Code (If Required)</label>
+                      <input
+                        className="form-input"
+                        type="text"
+                        placeholder="Optional in local dev; required if configured"
+                        value={inviteCode}
+                        onChange={(e) => setInviteCode(e.target.value)}
+                      />
+                    </div>
+                  </>
                 )}
 
                 <div className="form-group">

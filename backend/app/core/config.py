@@ -92,6 +92,20 @@ class Settings(BaseSettings):
     # --- Rate limiting ---
     RATE_LIMIT_REQUESTS: int = 30
     RATE_LIMIT_WINDOW_SECONDS: int = 60
+    TRUSTED_PROXY_IPS: str = "127.0.0.1,::1"
+
+    @property
+    def trusted_proxy_ips(self) -> list[str]:
+        return [ip.strip() for ip in self.TRUSTED_PROXY_IPS.split(",") if ip.strip()]
+
+    # --- Registration Access Control ---
+    ALLOW_PUBLIC_REGISTRATION: bool = True
+    REGISTRATION_INVITE_CODE: str = ""
+
+    def is_public_registration_open(self) -> bool:
+        if self.ENVIRONMENT == "production" and not self.REGISTRATION_INVITE_CODE:
+            return False
+        return self.ALLOW_PUBLIC_REGISTRATION
 
     # --- Stripe ---
     STRIPE_SECRET_KEY: str = ""

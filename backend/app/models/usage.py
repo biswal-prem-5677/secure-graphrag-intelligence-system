@@ -4,10 +4,10 @@ UsageTracker: Measures daily investigations per user with tier limits and persis
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Dict, Tuple
+from typing import Tuple
 from pydantic import BaseModel
 from app.core.config import settings
-from app.db.repository import UsageRepository
+from app.db.repository import UsageRepository, UserRepository
 from app.models.subscription import PlanTier, subscription_store
 
 
@@ -26,10 +26,13 @@ class UsageTracker:
         return datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
     def get_daily_limit(self, user_id: str) -> int:
-        """Get the daily query limit for the user based on their plan tier."""
-        if user_id in ("eval_user", "eval_runner", "admin"):
-            return 100000
-        sub = subscription_store.get_subscription(user_id)
+        """Get the daily query limit for the user based on verified DB role and subscription tier."""
+        db_user = UserRepository.get_by_id(user_id) or UserRepository.get_by_username(user_id)
+        if not db_user:
+            return settings.FREE_TIER_DAILY_QUERY_LIMIT
+        if db_user.role == "admin":
+            return 10000
+        sub = subscription_store.get_subscription(db_user.id)
         if sub.plan_tier == PlanTier.enterprise:
             return 10000
         elif sub.plan_tier == PlanTier.pro:

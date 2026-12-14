@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import time
 from threading import Lock
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 from pydantic import BaseModel
 from app.core.config import settings
 from app.core.logging import get_logger

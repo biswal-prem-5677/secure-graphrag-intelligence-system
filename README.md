@@ -6,7 +6,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.135+-emerald.svg)](https://fastapi.tiangolo.com/)
 [![Next.js](https://img.shields.io/badge/Next.js-16.3+-black.svg)](https://nextjs.org/)
 
-Production-grade GraphRAG cybersecurity threat-intelligence investigation platform featuring grounded reasoning, multi-hop Neo4j traversal, explainable confidence scoring, and strict anti-hallucination guardrails.
+Security-hardened GraphRAG cybersecurity threat-intelligence investigation platform featuring grounded reasoning, multi-hop Neo4j traversal, dev-fitted confidence scoring, and strict anti-hallucination guardrails.
 
 ---
 
@@ -16,11 +16,11 @@ Production-grade GraphRAG cybersecurity threat-intelligence investigation platfo
 - **Resilient LLM Routing**: Dynamic fallback chain supporting **Google Gemini**, **Groq**, **Ollama**, and **OpenAI**, with deterministic mock provider for zero-credential test pipelines.
 - **Deterministic Anti-Hallucination**: Immediate short-circuiting on `EMPTY_RETRIEVAL` without invoking the LLM, paired with claim-level evidence grounding.
 - **M1–M5 AI Quality Framework**: Automated metrics for Task Completion (M1), Faithfulness (M2), Hallucination Rate & Calibration (M3), Cost per Task (M4), and Latency P95 (M5).
-- **Enterprise Defense & Security**: Token budget guards, input sanitization against prompt injection, circuit breaker failover, and JWT-authenticated session security.
-- **Production Multi-User Persistence**: PostgreSQL-backed user management, saved investigations, usage tracking, and subscriptions with SQLAlchemy 2.0 ORM (SQLite auto-fallback for development).
+- **Enterprise Defense & Security**: Token budget guards, input sanitization against prompt injection, circuit breaker failover, `PyJWT` authentication, and `httpOnly` cookie sessions.
+- **Persistent Multi-User Persistence**: PostgreSQL-backed user management, saved investigations, role-based usage quotas, and subscriptions with SQLAlchemy 2.0 ORM (SQLite auto-fallback for development).
 - **Multi-User Isolation & Anti-IDOR**: Server-side ownership enforcement on all user-scoped data with session context isolation and cache key scoping.
-- **Public Registration & Authentication**: Open user registration with bcrypt password hashing, JWT token issuance, and complete auth lifecycle (`register`, `login`, `me`, `logout`).
-- **Distributed Redis Rate Limiting**: Sliding-window rate limiter with `rediss://` TLS support and fail-closed production semantics.
+- **Hardened Registration & Authentication**: Reserved-username enforcement, invite-code / closed-production registration gating (`ALLOW_PUBLIC_REGISTRATION`, `REGISTRATION_INVITE_CODE`), bcrypt password hashing, and complete cookie-backed auth lifecycle (`register`, `login`, `me`, `logout`).
+- **Distributed Redis Rate Limiting**: Sliding-window rate limiter with `TRUSTED_PROXY_IPS`-validated `X-Forwarded-For` extraction, `rediss://` TLS support, and fail-closed production semantics.
 - **Clean Light-Themed Web Console**: Responsive Next.js 16 interface with live query console, login/register, usage billing, real-time observability telemetry, and evaluation runners.
 
 ---
@@ -86,11 +86,17 @@ cp .env.example .env
 ```
 
 ### 3. Running with Docker Compose
-Launches PostgreSQL, Redis, Neo4j, FastAPI backend, and Next.js frontend:
+**One-command local demo (PostgreSQL, Redis, Neo4j, Backend on `:8000`, Frontend on `:3000`):**
 ```bash
-docker-compose up --build -d
+docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d
 ```
-Services: `postgres` (5432), `redis` (6379), `neo4j` (7474/7687), `backend` (8000), `frontend` (3000).
+Wait ~30 seconds for initialization, seed Neo4j (optional, falls back automatically to in-memory ATT&CK graph), and open [http://localhost:3000](http://localhost:3000) or query [http://localhost:8000/docs](http://localhost:8000/docs).
+
+**Hardened production stack (database ports remain internal to the Docker network):**
+```bash
+docker compose up --build -d
+```
+Public exposed ports: `backend` (8000), `frontend` (3000); `postgres`, `redis`, and `neo4j` are reachable only from internal containers.
 
 ### 4. Running Locally
 
@@ -139,31 +145,42 @@ python scripts/demo_investigation.py --interactive
 
 Evaluates multi-hop retrieval and grounded reasoning across **220 programmatically generated tasks** derived directly from the Official MITRE ATT&CK® Enterprise v20.1 graph (`80` dev in `attack_v20_1_dev.jsonl`, `140` frozen held-out test in `attack_v20_1_test.jsonl`) spanning 2-hop, 3-hop, set-intersection, and unanswerable refusal probes.
 
-All three systems use **one shared exact canonical matcher** and the **same empirical ClaimVerifier**:
+All three systems operate under an **equal retrieval token budget** (`1200` tokens ≈ `4,800` chars) and share **one exact canonical matcher** and the **same empirical ClaimVerifier**:
 - **Secure GraphRAG**: Directed multi-hop traversal over STIX 2.1 topology (`GraphRetriever`).
-- **Plain BM25 Chunk RAG**: Okapi BM25 lexical top-5 retrieval over chunked ATT&CK documents.
-- **Dense LSA Vector-RAG**: Dense 128-dim SVD cosine vector search over TF-IDF n-grams.
+- **Plain BM25 Chunk RAG**: Okapi BM25 lexical retrieval packing chunks greedily up to the equal `1200`-token budget.
+- **Dense Vector-RAG**: Uses `sentence-transformers/all-MiniLM-L6-v2` neural embeddings when available, or `tfidf-lsa-128d-offline` (128-dim TruncatedSVD over TF-IDF n-grams) in CPU-only offline runs; the exact model name is recorded in every run config.
 
 ```bash
-python evaluation/runners/run_vector_baseline.py --split test
+# Offline structural & pipeline check (mock LLM, zero API keys needed):
+python evaluation/runners/run_vector_baseline.py --split test --provider mock
+
+# Live foundation-model comparison (requires provider API key or local Ollama):
+python evaluation/runners/run_vector_baseline.py --split test --provider gemini
+# Sync README benchmark table from canonical JSON output:
 python scripts/sync_readme_metrics.py
+
+# Generate and export >=100 real-LLM free-text claims for ClaimVerifier & human audit:
+python evaluation/runners/run_real_llm_verifier_eval.py --provider gemini --count 120
 ```
 
 Outputs are isolated per run under `evaluation/results/runs/<run_id>/` and summarized in [`evaluation/results/baseline_comparison.md`](evaluation/results/baseline_comparison.md). Detailed scoring definitions are available in [`docs/METRICS.md`](docs/METRICS.md).
 
 <!-- BENCHMARK_TABLE_START -->
-> Auto-generated from [`evaluation/results/baseline_comparison.json`](evaluation/results/baseline_comparison.json) | Dataset: `evaluation/datasets/attack_v20_1_test.jsonl` (140 held-out tasks, `sha256:3c713a8a43816407`) | Knowledge Graph: Official MITRE ATT&CK® Enterprise v20.1 (1827 nodes, 20957 edges)
+> Auto-generated from [`evaluation/results/baseline_comparison.json`](evaluation/results/baseline_comparison.json) | Dataset: `evaluation/datasets/attack_v20_1_test.jsonl` (140 held-out tasks, `sha256:fcba70d00bfdab3d`) | Graph: MITRE ATT&CK® Enterprise v20.1 (1827 nodes, 20957 edges) | Mode: `DETERMINISTIC_MOCK_PIPELINE_CHECK` | Dense: `tfidf-lsa-128d-offline` | Budget: `1200` tokens
 
-| Canonical Metric | Secure GraphRAG | Plain BM25 Chunk RAG | Dense LSA Vector-RAG |
+> [!NOTE]
+> **Mock Pipeline Check (`is_real_llm_benchmark: false`)**: This local run used `LLM_PROVIDER=mock` under equal retrieval budgets (`1200` tokens). Retrieval Recall measures structural graph traversal vs chunk retrieval; faithfulness and task completion here verify mock wiring and are **not** real-LLM claims. Run `python evaluation/runners/run_vector_baseline.py --split test --provider gemini` (or `groq`/`openai`/`ollama`) with an API key for live foundation-model comparison.
+
+| Canonical Metric | Secure GraphRAG | Plain BM25 Chunk RAG | Dense Vector-RAG (`tfidf-lsa-128d-offline`) |
 | :--- | :---: | :---: | :---: |
-| **Retrieval Recall@K (95% CI)** | **98.2%** [97.0–99.1%] | 8.5% [5.1–12.3%] | 2.3% [1.2–3.6%] |
-| **2-Hop Recall (`Actor → SW → Tech`)** | **96.5%** | 3.7% | 3.0% |
-| **3-Hop Recall (`Actor → SW → Tech ← Mit`)** | **98.9%** | 0.0% | 0.0% |
-| **Set Intersection Recall** | **100.0%** | 34.2% | 5.6% |
-| **Task Completion Rate** | **98.3%** | 6.8% | 0.9% |
-| **Generation Faithfulness (Answered)** | 0.99 | 0.91 | 0.93 |
+| **Retrieval Recall@K (95% CI)** | **98.2%** [97.0–99.1%] | 19.9% [14.5–26.0%] | 4.6% [2.7–6.7%] |
+| **2-Hop Recall (`Actor → SW → Tech`)** | **96.5%** | 11.6% | 4.6% |
+| **3-Hop Recall (`Actor → SW → Tech ← Mit`)** | **98.9%** | 1.3% | 0.0% |
+| **Set Intersection Recall** | **100.0%** | 72.3% | 13.7% |
+| **Task Completion Rate (Mock Pipeline Check)** | 100.0% | 13.7% | 2.6% |
+| **Generation Faithfulness (Mock Pipeline Check)** | 0.99 | 0.92 | 0.93 |
 | **Refusal F1 (Ungrounded Queries)** | **0.93** | 0.00 | 0.00 |
-| **Latency P95** | 516.9 ms | 273.0 ms | 26.3 ms |
+| **Latency P95** | 455.5 ms | 383.4 ms | 19.1 ms |
 <!-- BENCHMARK_TABLE_END -->
 
 ---
@@ -189,9 +206,13 @@ python evaluation/runners/run_full_eval.py
 
 ## Test Suite
 
-Execute the complete suite of 149 unit, integration, scale/concurrency, Neo4j lifecycle, and multi-user isolation security tests:
+Execute the local unit, security, scale/concurrency, and API integration test suite (`155` tests passing offline; `157` collected total including `2` live-stack Neo4j/Redis tests run in CI):
 ```bash
-pytest backend/tests/ -v
+pytest backend/tests/ --ignore=backend/tests/integration/test_live_stack.py -v
+```
+When running against live Neo4j + Redis services (`docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d`):
+```bash
+RUN_LIVE_STACK_TESTS=true pytest backend/tests/ -v
 ```
 
 Run load and performance tests using Locust:

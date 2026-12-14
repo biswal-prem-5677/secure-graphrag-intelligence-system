@@ -13,57 +13,59 @@ export default function QualityPage() {
   const [results, setResults] = useState<EvalResult[]>([]);
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
-    const token = typeof window !== "undefined" ? (localStorage.getItem("auth_token") || localStorage.getItem("token")) : null;
-    const headers: Record<string, string> = {};
-    if (token) {
-      headers["Authorization"] = `Bearer ${token}`;
-    }
-
-    fetch("/api/v1/admin/evaluations", { headers })
-      .then((r) => (r.ok ? r.json() : null))
+    fetch("/api/v1/admin/evaluations", { credentials: "include" })
+      .then(async (r) => {
+        if (!r.ok) {
+          setAuthError(
+            r.status === 401 || r.status === 403
+              ? "Administrator session required to view committed evaluation results."
+              : `Unable to load evaluation summary (HTTP ${r.status}).`
+          );
+          return null;
+        }
+        return r.json();
+      })
       .then((data) => {
         if (Array.isArray(data)) setResults(data);
-        else
-          setResults([
-            { metric: "M1 — Retrieval Precision", score: 0.85, status: "PASS", detail: "Mean Reciprocal Rank: 1.00, P@5: 0.85" },
-            { metric: "M2 — Generation Faithfulness", score: 0.88, status: "PASS", detail: "Claim-level grounding: 88.0%" },
-            { metric: "M3 — Confidence Calibration", score: 0.91, status: "PASS", detail: "Brier score: 0.09, Hallucination: 0.0%" },
-            { metric: "M4 — Latency P95", score: 342, status: "PASS", detail: "P95 latency: 342ms (< 2000ms SLA)" },
-            { metric: "M5 — Cost per Task", score: 0.00042, status: "PASS", detail: "Mean cost per query: $0.00042" },
-          ]);
       })
-      .catch(() =>
-        setResults([
-          { metric: "M1 — Retrieval Precision", score: 0.85, status: "PASS", detail: "Mean Reciprocal Rank: 1.00, P@5: 0.85" },
-          { metric: "M2 — Generation Faithfulness", score: 0.88, status: "PASS", detail: "Claim-level grounding: 88.0%" },
-          { metric: "M3 — Confidence Calibration", score: 0.91, status: "PASS", detail: "Brier score: 0.09, Hallucination: 0.0%" },
-          { metric: "M4 — Latency P95", score: 342, status: "PASS", detail: "P95 latency: 342ms (< 2000ms SLA)" },
-          { metric: "M5 — Cost per Task", score: 0.00042, status: "PASS", detail: "Mean cost per query: $0.00042" },
-        ])
-      )
+      .catch(() => setAuthError("Unable to reach backend evaluations API."))
       .finally(() => setLoading(false));
   }, []);
 
   const runEval = async () => {
     setRunning(true);
+    setAuthError(null);
     try {
-      const token = typeof window !== "undefined" ? (localStorage.getItem("auth_token") || localStorage.getItem("token")) : null;
-      const headers: Record<string, string> = {};
-      if (token) {
-        headers["Authorization"] = `Bearer ${token}`;
+      const res = await fetch("/api/v1/admin/evaluations/run", {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        setAuthError(
+          res.status === 401 || res.status === 403
+            ? "Administrator session required to refresh evaluation results."
+            : `Evaluation refresh failed (HTTP ${res.status}).`
+        );
+        return;
       }
-      const res = await fetch("/api/v1/admin/evaluations/run", { method: "POST", headers });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data)) setResults(data);
-      }
+      const data = await res.json();
+      if (Array.isArray(data)) setResults(data);
     } catch {
-      /* noop */
+      setAuthError("Unable to reach backend evaluations API.");
     } finally {
       setRunning(false);
     }
+  };
+
+  const formatScore = (metric: string, score: number) => {
+    if (score === 0 && metric.toLowerCase().includes("cost")) return "$0.00";
+    if (metric.toLowerCase().includes("latency")) return `${score.toFixed(1)} ms`;
+    if (metric.toLowerCase().includes("calibration") || metric.toLowerCase().includes("brier")) return score.toFixed(4);
+    if (score > 0 && score <= 1) return `${(score * 100).toFixed(1)}%`;
+    return score > 0 ? String(score) : "—";
   };
 
   const statusTag = (s: string) => {
@@ -83,7 +85,7 @@ export default function QualityPage() {
     <>
       <div className="page-header">
         <h2>AI Quality Evaluation</h2>
-        <p>M1–M5 metrics for retrieval, generation, confidence, latency, and cost</p>
+        <p>M1–M5 metrics loaded directly from committed evaluation/results/ artifacts</p>
       </div>
 
       <div className="page-body">
@@ -91,13 +93,19 @@ export default function QualityPage() {
           <button className="btn btn-primary" onClick={runEval} disabled={running}>
             {running ? (
               <>
-                <span className="spinner" /> Running Evaluation…
+                <span className="spinner" /> Refreshing Evaluation Summary…
               </>
             ) : (
-              "Run Evaluation Suite"
+              "Refresh Evaluation Summary"
             )}
           </button>
         </div>
+
+        {authError && (
+          <div style={{ padding: "10px 14px", background: "#fef2f2", color: "#991b1b", borderRadius: 6, marginBottom: 16, fontSize: "0.875rem" }}>
+            {authError}
+          </div>
+        )}
 
         {loading ? (
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -115,24 +123,28 @@ export default function QualityPage() {
                 </tr>
               </thead>
               <tbody>
-                {results.map((r, i) => (
-                  <tr key={i}>
-                    <td style={{ fontWeight: 600 }}>{r.metric}</td>
-                    <td>
-                      {r.score > 0 ? (
-                        <span style={{ fontWeight: 700, color: "var(--color-accent)" }}>
-                          {(r.score * 100).toFixed(1)}%
-                        </span>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td>{statusTag(r.status)}</td>
-                    <td style={{ color: "var(--color-text-muted)", fontSize: 13 }}>
-                      {r.detail}
+                {results.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} style={{ color: "var(--color-text-muted)", textAlign: "center", padding: 20 }}>
+                      No evaluation metrics loaded. Sign in as an administrator to inspect committed benchmark outputs.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  results.map((r, i) => (
+                    <tr key={i}>
+                      <td style={{ fontWeight: 600 }}>{r.metric}</td>
+                      <td>
+                        <span style={{ fontWeight: 700, color: "var(--color-accent)" }}>
+                          {formatScore(r.metric, r.score)}
+                        </span>
+                      </td>
+                      <td>{statusTag(r.status)}</td>
+                      <td style={{ color: "var(--color-text-muted)", fontSize: 13 }}>
+                        {r.detail}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -140,10 +152,10 @@ export default function QualityPage() {
 
         <div className="alert alert-info" style={{ marginTop: 24, maxWidth: 640 }}>
           <div>
-            <strong>Note:</strong> Evaluation metrics are computed using the currently configured LLM
-            provider. When using <code>LLM_PROVIDER=mock</code>, results reflect deterministic test
-            outputs and are marked <em>NOT VERIFIED</em> for real-world accuracy. Switch to a live
-            provider (gemini, groq, openai) for production-grade evaluation.
+            <strong>Note:</strong> Evaluation metrics are computed using the configured LLM
+            provider. When using <code>LLM_PROVIDER=mock</code>, faithfulness and calibration reflect
+            deterministic mock pipeline checks and are <em>NOT</em> live-LLM comparisons. Switch to a live
+            provider (Gemini, Groq, OpenAI, or Ollama) to measure real-model accuracy.
           </div>
         </div>
       </div>

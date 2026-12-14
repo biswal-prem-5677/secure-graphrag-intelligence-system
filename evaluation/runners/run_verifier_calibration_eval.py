@@ -7,7 +7,7 @@ Verifier v2 & Confidence Calibration Benchmark (Phase 4):
    - invented_entity, entity_swap, relation_swap, direction_flip, negation_contradiction, invented_date_or_cve
 2. Reports per-category Precision, Recall, F1 with 95% bootstrap confidence intervals,
    invented-entity detection recall (>= 95% gate), and outputs misclassified cases to verifier_failures.json.
-3. Measures ConfidenceScorer Platt-calibrated probabilities via Brier Score (< 0.15) and ECE.
+3. Measures ConfidenceScorer dev-fitted logistic probabilities via Brier Score (< 0.15) and ECE.
 """
 from __future__ import annotations
 
@@ -289,7 +289,7 @@ def evaluate_verifier_and_calibration(split_claims: List[Dict[str, Any]]) -> Dic
 
 def main() -> None:
     print("=========================================================================")
-    print("  CLAIM VERIFIER v2 & PLATT CALIBRATION EVALUATION (160 CLAIMS)")
+    print("  CLAIM VERIFIER v2 & DEV-FITTED CONFIDENCE EVALUATION (160 CLAIMS)")
     print("=========================================================================")
     dev_claims, test_claims = build_160_claim_dataset(seed=42)
     test_rep = evaluate_verifier_and_calibration(test_claims)

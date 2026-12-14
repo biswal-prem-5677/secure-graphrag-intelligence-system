@@ -1,19 +1,18 @@
 version: "3.8"
 
 # =============================================================================
-# CREDENTIALS: Never commit real passwords. All secrets come from your shell
-# environment or a .env file that is .gitignored.  Production must provide
-# every SECRET_* variable below or the backend will refuse to start.
+# Production Docker Compose Deployment:
+#   - Database & cache ports (postgres, neo4j, redis) stay strictly internal on
+#     the Compose bridge network and are NEVER published to host interfaces.
+#   - For a one-command local demo with published dev ports and demo env values,
+#     run: docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build
 # =============================================================================
 
 services:
-  # PostgreSQL Persistent Relational Database
   postgres:
     image: postgres:16-alpine
     container_name: secure-graphrag-postgres
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:5432:5432"   # bind to localhost only — not exposed to WAN
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-graphrag}
       POSTGRES_PASSWORD: ${SECRET_POSTGRES_PASSWORD:?set SECRET_POSTGRES_PASSWORD in production}
@@ -31,7 +30,6 @@ services:
           cpus: '2'
           memory: 2G
 
-  # Redis — required for production rate limiting
   redis:
     image: redis:7-alpine
     container_name: secure-graphrag-redis
@@ -45,14 +43,10 @@ services:
       timeout: 5s
       retries: 5
 
-  # Neo4j Graph Database Service
   neo4j:
     image: neo4j:5.20-community
     container_name: secure-graphrag-neo4j
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:7474:7474"   # bind to localhost only
-      - "127.0.0.1:7687:7687"
     environment:
       - NEO4J_AUTH=neo4j/${SECRET_NEO4J_PASSWORD:?set SECRET_NEO4J_PASSWORD in production}
       - NEO4J_PLUGINS=["apoc"]
@@ -70,7 +64,6 @@ services:
           cpus: '2'
           memory: 2G
 
-  # Secure GraphRAG FastAPI Backend
   backend:
     build:
       context: .
@@ -78,14 +71,17 @@ services:
     container_name: secure-graphrag-backend
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8000:8000"   # bind to localhost only
+      - "127.0.0.1:8000:8000"
     environment:
-      - ENVIRONMENT=production
+      - ENVIRONMENT=${ENVIRONMENT:-production}
       - API_HOST=0.0.0.0
       - API_PORT=8000
       - SECRET_DATABASE_PASSWORD=${SECRET_POSTGRES_PASSWORD:?set SECRET_POSTGRES_PASSWORD in production}
       - DATABASE_URL=postgresql://graphrag:${SECRET_POSTGRES_PASSWORD:?set SECRET_POSTGRES_PASSWORD in production}@postgres:5432/secure_graphrag
-      - LLM_PROVIDER=mock
+      - LLM_PROVIDER=${LLM_PROVIDER:-mock}
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY:-}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - SECRET_NEO4J_PASSWORD=${SECRET_NEO4J_PASSWORD:?set SECRET_NEO4J_PASSWORD in production}
       - NEO4J_PASSWORD=${SECRET_NEO4J_PASSWORD:?set SECRET_NEO4J_PASSWORD in production}
       - NEO4J_URI=bolt://neo4j:7687
@@ -97,6 +93,9 @@ services:
       - JWT_ALGORITHM=HS256
       - JWT_EXPIRY_MINUTES=60
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:?set ALLOWED_ORIGINS in production}
+      - ALLOW_PUBLIC_REGISTRATION=${ALLOW_PUBLIC_REGISTRATION:-false}
+      - REGISTRATION_INVITE_CODE=${REGISTRATION_INVITE_CODE:-}
+      - TRUSTED_PROXY_IPS=${TRUSTED_PROXY_IPS:-127.0.0.1,::1,172.16.0.0/12}
       - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY:-}
       - STRIPE_PUBLISHABLE_KEY=${STRIPE_PUBLISHABLE_KEY:-}
       - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-}
@@ -111,15 +110,12 @@ services:
         condition: service_healthy
       neo4j:
         condition: service_healthy
-    volumes:
-      - ./backend:/app/backend:ro
     deploy:
       resources:
         limits:
           cpus: '2'
           memory: 2G
 
-  # Secure GraphRAG Next.js Frontend
   frontend:
     build:
       context: ./frontend

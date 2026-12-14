@@ -254,7 +254,6 @@ class QueryService:
         # STAGE 6: Grounded AI Generation
         t0 = time.time()
         provider = get_llm_provider()
-        llm_error = None
         llm_state = OperationalState.TASK_COMPLETED
         task_status = TaskCompletionStatus.TASK_COMPLETED
 

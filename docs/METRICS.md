@@ -43,18 +43,20 @@ Every claim $C = (s, r, o)$ in an answer is verified against the retrieved subgr
 
 ---
 
-## 4. Claim Verifier v2 & Confidence Calibration Benchmark
+## 4. Claim Verifier v2 & Dev-Fitted Confidence Calibration Benchmark
 
-Evaluated on the frozen `100`-claim held-out test split of `evaluation/datasets/verifier_claims_160.jsonl` (`60` dev / `100` test across 8 adversarial and grounded categories) via `python evaluation/runners/run_verifier_calibration_eval.py`. Canonical output is stored in [`evaluation/results/verifier_calibration_results.json`](../evaluation/results/verifier_calibration_results.json):
+Evaluated on the frozen `100`-claim held-out templated test split of `evaluation/datasets/verifier_claims_160.jsonl` (`60` dev used by `scripts/fit_confidence.py` / `100` held-out test across 8 categories) via `python evaluation/runners/run_verifier_calibration_eval.py`. Canonical output is stored in [`evaluation/results/verifier_calibration_results.json`](../evaluation/results/verifier_calibration_results.json):
 
-| Metric | Observed Result | Target / Gate |
+| Metric | Observed Result (Templated Split) | Target / Gate |
 | :--- | :---: | :---: |
 | **Overall Verifier Accuracy (95% CI)** | **99.0%** `[97.0–100.0%]` | $\ge 95.0\%$ |
 | **Hallucination Precision** | **100.0%** | $\ge 95.0\%$ |
 | **Hallucination Recall** | **98.7%** | $\ge 90.0\%$ |
 | **Hallucination F1** | **0.993** | $\ge 0.90$ |
-| **Confidence Brier Score** | **0.0773** | $< 0.15$ |
-| **Expected Calibration Error (ECE)** | **0.2484** | Disclosed baseline |
+| **Confidence Brier Score (Dev-Fitted Logistic)** | **0.0159** | $< 0.15$ |
+| **Expected Calibration Error (ECE)** | **0.0748** | Measured on held-out templated split |
+
+> **Scope Disclosure**: `verifier_claims_160.jsonl` contains templated ATT&CK assertions rather than free-form real-LLM generations. To benchmark `ClaimVerifier` on >= 100 real-LLM free-text claims with a human-annotation export sheet, run `python evaluation/runners/run_real_llm_verifier_eval.py --provider <gemini|groq|openai|ollama>`.
 
 Per-category accuracy across the 8 adversarial claim categories (`100` held-out test claims):
 - `grounded_direct`: **100.0%**

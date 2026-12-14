@@ -34,22 +34,22 @@ The **Secure GraphRAG Knowledge Intelligence System** implements a hybrid Graph-
   - Graph properties are scrubbed via `sanitize_graph_content()` before prompt assembly to neutralize control characters and embedded prompt-injection phrases.
   - Input validation (`validate_query_input()`) blocks XSS, SQL injection, Cypher injection, path traversal, and direct prompt-injection payloads at the API boundary.
 
-### 5. Claim Verifier v2 & Platt-Calibrated Confidence Engine
+### 5. Claim Verifier v2 & Dev-Fitted Confidence Engine
 - **Claim Verifier v2 (`backend/app/evaluation/claim_verifier.py`)**:
   - Decomposes answers into sentence-level atomic claims and supports explicit `StructuredClaim(subject, relation, object, evidence_id, negated)` triples.
   - Enforces: (1) strict entity existence against canonical graph entities and cited evidence (unknown proper nouns fail by default), (2) verbatim year and CVE corroboration, (3) negation contradiction checks (`NEGATION_PATTERN`), (4) verb-to-relation family alignment (`VERB_TO_RELATION`), and (5) directed edge orientation checks (detecting direction reversals).
   - Separates explicit refusals (`is_refusal=True`) from answered faithfulness so refusals never inflate faithfulness metrics.
-- **Platt-Calibrated Confidence (`backend/app/evaluation/confidence.py`)**:
-  - `ConfidenceScorer.score_continuous()` computes a continuous logistic probability $p \in [0, 1]$ from verifier faithfulness, normalized path density, evidence provenance confidence, node density, and entity coverage, mapping to `HIGH`, `MEDIUM`, `LOW`, and `INSUFFICIENT` operational levels.
+- **Dev-Fitted Logistic Confidence (`backend/app/evaluation/confidence.py`, `scripts/fit_confidence.py`)**:
+  - `ConfidenceScorer.score_continuous()` loads `LogisticRegression` weights fitted on the 60-claim dev split (`backend/app/evaluation/confidence_weights.json`) to compute continuous probabilities $p \in [0, 1]$ from verifier faithfulness, normalized path density, evidence provenance confidence, node density, and entity coverage, mapping to `HIGH`, `MEDIUM`, `LOW`, and `INSUFFICIENT` operational levels.
 
-### 6. Persistent Relational Data Layer & Multi-User Isolation
+### 6. Persistent Relational Data Layer, Session Security & Multi-User Isolation
 - **Database & ORM**: PostgreSQL 16 in production / SQLite in local dev and CI (`DATABASE_URL`), accessed via SQLAlchemy 2.0 across 9 relational tables (`users`, `profiles`, `user_memories`, `session_contexts`, `saved_investigations`, `query_history`, `user_usage`, `subscriptions`, `feedbacks`).
-- **Repository & Anti-IDOR (`backend/app/db/repository.py`)**: Server-side `user_id` scoping on all queries, composite `(user_id, session_id)` uniqueness, and atomic conditional usage quota increments.
-- **Auth & Rate Limiting**: HS256 JWT tokens, bcrypt password hashing, `backend/app/cli.py` for explicit admin onboarding (no import-time default credential seeding), and sliding-window Redis rate limiting (with in-memory dev fallback).
+- **Repository, Quota & Anti-IDOR (`backend/app/db/repository.py`, `backend/app/models/usage.py`)**: Server-side `user_id` scoping on all queries, composite `(user_id, session_id)` uniqueness, atomic conditional usage quota increments keyed by verified `DBUser.role == "admin"` or `PlanTier.enterprise` (no name-based exemptions).
+- **Auth, Cookies & Proxy-Safe Rate Limiting**: `PyJWT` (`HS256`) session tokens issued in `httpOnly`, `SameSite=Lax` cookies (never stored in browser `localStorage`), `RESERVED_USERNAMES` validation, invite-code / closed-production registration controls (`ALLOW_PUBLIC_REGISTRATION`, `REGISTRATION_INVITE_CODE`), explicit admin onboarding via `backend/app/cli.py`, and sliding-window Redis rate limiting that parses `X-Forwarded-For` strictly from `TRUSTED_PROXY_IPS`.
 
 ### 7. Attack Surface Hardening & CI Quality Gate
-- **HTTP Hardening**: `RequestBodyLimitMiddleware` (10 MB ceiling / HTTP 413), production gating of `/docs` and `/redoc`, explicit CORS whitelists, OWASP response headers, and `sanitize_for_display()` HTML escaping.
-- **CI Quality Gate (`.github/workflows/ci.yml`)**: Runs the full pytest suite across Python `3.11`–`3.13`, enforces minimum collected test count (`>= 100`), executes `evaluation/runners/run_verifier_calibration_eval.py` and blocks merges if `accuracy < 0.95`, `brier_score > 0.15`, or `hallucination_f1 < 0.90`, runs secret scanning, and checks the Next.js TypeScript build (`npx tsc --noEmit`).
+- **HTTP & Supply-Chain Hardening**: `RequestBodyLimitMiddleware` (10 MB ceiling / HTTP 413), production gating of `/docs` and `/redoc`, explicit CORS whitelists, OWASP response headers, `sanitize_for_display()` HTML escaping, internal-only DB ports in production `docker-compose.yml` (with opt-in `docker-compose.demo.yml` overlay for local demos), and CodeQL static analysis (`.github/workflows/codeql.yml`).
+- **CI Quality Gate (`.github/workflows/ci.yml`)**: Runs Ruff linting (`lint`), the pytest suite across Python `3.11`–`3.13` with a `>= 70%` coverage floor and minimum collected test gate (`>= 100`), a live service-container job (`Neo4j 5.20`, `PostgreSQL 16`, `Redis 7`) executing `backend/tests/integration/test_live_stack.py` (live Cypher multi-hop traversal + ingest smoke test), `evaluation/runners/run_verifier_calibration_eval.py`, hard-fail `gitleaks`, `pip-audit`, `npm audit --audit-level=high`, and `npm run build` / `npx tsc --noEmit`.
 
 ---
 
