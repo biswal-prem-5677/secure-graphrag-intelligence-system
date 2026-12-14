@@ -23,7 +23,7 @@ All notable changes to the **Secure GraphRAG Knowledge Intelligence System** are
 
 ### Changed
 - **Documentation & Line-Ending Normalization (`.gitattributes`, `README.md`, `docs/*.md`, `backend/app/api/admin.py`, `.env.example`)**:
-  - Replaced `"Production-grade"` claims and dynamic-metric stubs (`admin.py`, `admin/quality/page.tsx`) with machine-synced JSON summaries, explicitly labeled all mock-provider benchmark numbers as mock sanity checks, synchronized P95 latency (`455.5 ms`) and LF-normalized dataset hashes (`fcba70d00bfdab3d`), enforced LF checkouts in `.gitattributes`, bumped version to `1.8.0`, and removed stale `backend/evaluation/` package duplicates.
+  - Replaced `"Production-grade"` claims and dynamic-metric stubs (`admin.py`, `admin/quality/page.tsx`) with machine-synced JSON summaries, explicitly labeled all mock-provider benchmark numbers as mock sanity checks, synchronized P95 latency (`396.3 ms`) and LF-normalized dataset hashes (`fcba70d00bfdab3d`), enforced LF checkouts in `.gitattributes`, bumped version to `1.8.0`, and removed stale `backend/evaluation/` package duplicates.
 
 ## [1.7.0] - 2026-12-06
 

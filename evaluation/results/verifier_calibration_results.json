@@ -8,8 +8,8 @@
     0.97,
     1.0
   ],
-  "brier_score": 0.0773,
-  "ece": 0.2484,
+  "brier_score": 0.0159,
+  "ece": 0.0748,
   "per_category_accuracy": {
     "direction_flip": 0.9,
     "entity_swap": 1.0,

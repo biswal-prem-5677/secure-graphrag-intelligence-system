@@ -8,7 +8,7 @@ This document provides a transparent, empirical disclosure of current system lim
 
 1. **High-Degree Hub Node Expansion**:
    - Central ATT&CK entities such as `Cobalt Strike` (`S0154`) or `Command and Scripting Interpreter` (`T1059`) link to dozens of threat actors and malware families.
-   - `GraphRetriever` applies `hub_degree_cap=60` and `max_paths=250` to bound latency and token usage; on the frozen 140-task ATT&CK v20.1 test set (`sha256:fcba70d00bfdab3d`, equal `1200`-token retrieval budget), this yields **98.2%** (`[97.0–99.1%]` 95% CI) overall Retrieval Recall@K (**96.5%** 2-hop, **98.9%** 3-hop, **100.0%** set-intersection), while keeping P95 latency at `455.5 ms`.
+   - `GraphRetriever` applies `hub_degree_cap=60` and `max_paths=250` to bound latency and token usage; on the frozen 140-task ATT&CK v20.1 test set (`sha256:fcba70d00bfdab3d`, equal `1200`-token retrieval budget), this yields **98.2%** (`[97.0–99.1%]` 95% CI) overall Retrieval Recall@K (**96.5%** 2-hop, **98.9%** 3-hop, **100.0%** set-intersection), while keeping P95 latency at `396.3 ms`.
 2. **Offline Fallback vs. Live Neo4j**:
    - When Neo4j is unreachable or disabled, retrieval automatically executes directed BFS over the cached in-memory NetworkX `MultiDiGraph` (`backend/app/graph/attack_enterprise_v20_1.json.gz`, 1,827 nodes, 20,957 edges).
    - While this preserves deterministic offline execution, full-text Cypher index scoring (`entityFulltext`) and horizontal graph scaling require a live Neo4j 5.x instance (verified continuously in the CI `live-stack-integration` job via `neo4j:5.20-community`).

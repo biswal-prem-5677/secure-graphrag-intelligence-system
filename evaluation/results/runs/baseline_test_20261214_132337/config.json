@@ -1,0 +1,19 @@
+{
+  "timestamp": "2026-12-14T13:23:37.792222+00:00",
+  "git_sha": "99454bc",
+  "split": "test",
+  "dataset": "evaluation/datasets/attack_v20_1_test.jsonl",
+  "dataset_sha256": "fcba70d00bfdab3d",
+  "total_tasks": 140,
+  "attack_version": "20.1",
+  "attack_sha256": "539a843a7b53ed9749740b2123dddae3726b1a4831841c32aca740b011b910b5",
+  "graph_nodes": 1827,
+  "graph_edges": 20957,
+  "llm_provider": "mock",
+  "llm_model": "mock-deterministic-path-template",
+  "llm_mode": "DETERMINISTIC_MOCK_PIPELINE_CHECK",
+  "is_real_llm_benchmark": false,
+  "embedding_model": "tfidf-lsa-128d-offline",
+  "retrieval_token_budget": 1200,
+  "seed": 42
+}

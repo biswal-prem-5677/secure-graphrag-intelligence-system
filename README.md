@@ -180,7 +180,7 @@ Outputs are isolated per run under `evaluation/results/runs/<run_id>/` and summa
 | **Task Completion Rate (Mock Pipeline Check)** | 100.0% | 13.7% | 2.6% |
 | **Generation Faithfulness (Mock Pipeline Check)** | 0.99 | 0.92 | 0.93 |
 | **Refusal F1 (Ungrounded Queries)** | **0.93** | 0.00 | 0.00 |
-| **Latency P95** | 455.5 ms | 383.4 ms | 19.1 ms |
+| **Latency P95** | 396.3 ms | 232.9 ms | 19.8 ms |
 <!-- BENCHMARK_TABLE_END -->
 
 ---
