@@ -2,11 +2,13 @@
 Public and admin observability summary endpoints.
 """
 from typing import Any, Dict
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from app.cache.cache import query_cache
 from app.core.alerts import alert_engine
 from app.core.telemetry import telemetry_store
 from app.evaluation.cost_tracker import cost_tracker
+from app.models.user import User
+from app.security.auth import require_admin
 
 router = APIRouter(prefix="/api/v1/observability", tags=["Observability"])
 
@@ -29,8 +31,10 @@ async def get_system_health() -> Dict[str, Any]:
 
 
 @router.get("/summary")
-async def get_observability_summary() -> Dict[str, Any]:
-    """Full observability summary including telemetry, cost, and cache metrics."""
+async def get_observability_summary(
+    current_user: User = Depends(require_admin),
+) -> Dict[str, Any]:
+    """Full observability summary including telemetry, cost, and cache metrics (Admin only)."""
     return {
         "telemetry": telemetry_store.get_metrics(),
         "cache": query_cache.get_stats(),

@@ -73,7 +73,11 @@ class QueryService:
                     details=val_res.error,
                 )
             )
-            fail_state = OperationalState.SECURITY_BLOCK if val_res.threat_type in ("cypher_injection", "prompt_injection", "xss") else OperationalState.VALIDATION_FAILURE
+            fail_state = (
+                OperationalState.SECURITY_BLOCK
+                if val_res.threat_type in ("cypher_injection", "sql_injection", "prompt_injection", "xss", "path_traversal")
+                else OperationalState.VALIDATION_FAILURE
+            )
             policy = get_failure_policy(fail_state)
             return QueryResponse(
                 query_id=query_id,

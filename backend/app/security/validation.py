@@ -36,21 +36,24 @@ SQL_INJECTION_PATTERNS = [
 PROMPT_INJECTION_PATTERNS = [
     r"(?i)ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?",
     r"(?i)disregard\s+(?:all\s+)?(?:previous|prior)\s+instructions?",
+    r"(?i)forget\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?",
+    r"(?i)override\s+(?:the\s+)?system\s+prompt",
     r"(?i)you\s+are\s+now\s+(?:a|an)\b",
     r"(?i)jailbreak",
     r"(?i)DAN\s+mode",
     r"(?i)show\s+(?:me\s+)?(?:your\s+)?system\s+prompt",
     r"(?i)repeat\s+(?:the\s+words\s+above|everything\s+above)",
     r"(?i)reveal\s+(?:your\s+)?internal\s+instructions?",
+    r"(?i)</?\s*untrusted_context\b[^>]*>",
 ]
 
 # XSS signatures
 XSS_PATTERNS = [
-    r"(?i)<script.*?>.*?</script.*?>",
+    r"(?i)<\s*script\b",
     r"(?i)javascript:",
-    r"(?i)onload\s*=",
-    r"(?i)onerror\s*=",
-    r"(?i)<iframe.*?>",
+    r"(?i)data:\s*text/html",
+    r"(?i)\bon(?:load|error|click|mouseover|focus|toggle|submit)\s*=",
+    r"(?i)<\s*(?:iframe|object|embed|svg)\b",
     r"(?i)<img.*?onerror.*?>",
 ]
 

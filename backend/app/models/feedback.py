@@ -47,8 +47,8 @@ class FeedbackStore:
             is_incomplete=feedback.is_incomplete,
         )
 
-    def list_feedback(self, limit: int = 100) -> List[UserFeedback]:
-        db_items = FeedbackRepository.list_all(limit=limit)
+    def list_feedback(self, limit: int = 100, user_id: Optional[str] = None) -> List[UserFeedback]:
+        db_items = FeedbackRepository.list_all(limit=limit, user_id=user_id)
         return [
             UserFeedback(
                 id=f.id,

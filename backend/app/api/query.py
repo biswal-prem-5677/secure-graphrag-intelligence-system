@@ -2,7 +2,7 @@
 GraphRAG Investigation Query endpoint.
 """
 from typing import Any, Dict, List
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from app.cache.cache import query_cache
 from app.db.repository import QueryHistoryRepository
 from app.models.user import User
@@ -41,7 +41,7 @@ async def submit_query(
 
 @router.get("/history", response_model=List[QueryHistoryItem])
 async def get_history(
-    limit: int = 50,
+    limit: int = Query(50, ge=1, le=200),
     current_user: User = Depends(get_current_user),
 ) -> List[QueryHistoryItem]:
     """Retrieve recent queries for the authenticated user."""

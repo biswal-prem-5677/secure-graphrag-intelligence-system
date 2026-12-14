@@ -512,13 +512,17 @@ class FeedbackRepository:
                 db.close()
 
     @staticmethod
-    def list_all(limit: int = 100, db: Optional[Session] = None) -> List[DBFeedback]:
+    def list_all(limit: int = 100, user_id: Optional[str] = None, db: Optional[Session] = None) -> List[DBFeedback]:
         close = False
         if db is None:
             db = SessionLocal()
             close = True
         try:
-            return db.query(DBFeedback).order_by(DBFeedback.created_at.desc()).limit(limit).all()
+            q = db.query(DBFeedback)
+            if user_id:
+                resolved_id = _resolve_user_id(user_id, db)
+                q = q.filter(DBFeedback.user_id == resolved_id)
+            return q.order_by(DBFeedback.created_at.desc()).limit(limit).all()
         finally:
             if close:
                 db.close()

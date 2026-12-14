@@ -1,14 +1,33 @@
 import { NextRequest, NextResponse } from "next/server";
 
-function getBackendBaseUrl(): string {
-  return (process.env.BACKEND_INTERNAL_URL || "http://localhost:8000").replace(/\/+$/, "");
+const ALLOWED_PREFIXES = ["/api/", "/health", "/metrics", "/ready"];
+
+function resolveSafeBackendUrl(req: NextRequest): URL | null {
+  const path = req.nextUrl.pathname;
+  if (path.includes("..") || path.startsWith("//") || !ALLOWED_PREFIXES.some((p) => path.startsWith(p))) {
+    return null;
+  }
+  const baseStr = (process.env.BACKEND_INTERNAL_URL || "http://localhost:8000").replace(/\/+$/, "");
+  try {
+    const baseUrl = new URL(baseStr);
+    const resolved = new URL(`${path}${req.nextUrl.search}`, baseUrl);
+    if (resolved.origin !== baseUrl.origin) {
+      return null;
+    }
+    return resolved;
+  } catch {
+    return null;
+  }
 }
 
 export async function proxyToBackend(req: NextRequest): Promise<NextResponse> {
-  const targetUrl = `${getBackendBaseUrl()}${req.nextUrl.pathname}${req.nextUrl.search}`;
+  const targetUrl = resolveSafeBackendUrl(req);
+  if (!targetUrl) {
+    return NextResponse.json({ detail: "Invalid API route path." }, { status: 400 });
+  }
   const forwardHeaders = new Headers();
 
-  for (const name of ["accept", "authorization", "content-type", "cookie", "x-forwarded-for", "x-real-ip"]) {
+  for (const name of ["accept", "authorization", "content-type", "cookie"]) {
     const val = req.headers.get(name);
     if (val) {
       forwardHeaders.set(name, val);

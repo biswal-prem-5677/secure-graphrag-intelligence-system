@@ -5,7 +5,7 @@ Reads real committed benchmark artifacts from evaluation/results/ rather than ha
 import json
 from pathlib import Path
 from typing import Any, Dict, List
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from app.core.alerts import alert_engine
 from app.core.telemetry import telemetry_store
 from app.models.feedback import UserFeedback, feedback_store
@@ -46,7 +46,7 @@ async def get_admin_quality_metrics(
 
 @router.get("/traces")
 async def get_recent_traces(
-    limit: int = 50,
+    limit: int = Query(50, ge=1, le=200),
     current_user: User = Depends(require_admin),
 ) -> List[Dict[str, Any]]:
     """Retrieve recent investigation traces with stage timings and cost records."""
@@ -63,7 +63,7 @@ async def get_alerts(
 
 @router.get("/feedback-list", response_model=List[UserFeedback])
 async def get_feedback_list(
-    limit: int = 100,
+    limit: int = Query(100, ge=1, le=200),
     current_user: User = Depends(require_admin),
 ) -> List[UserFeedback]:
     """List raw user feedback entries for quality triage (Admin only)."""

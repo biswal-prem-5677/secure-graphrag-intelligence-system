@@ -208,7 +208,7 @@ python evaluation/runners/run_full_eval.py
 
 ## Test Suite
 
-Execute the local unit, security, scale/concurrency, and API integration test suite (`155` tests passing offline; `157` collected total including `2` live-stack Neo4j/Redis tests run in CI):
+Execute the local unit, security, scale/concurrency, and API integration test suite (`160` tests passing offline; `162` collected total including `2` live-stack Neo4j/Redis tests run in CI):
 ```bash
 pytest backend/tests/ --ignore=backend/tests/integration/test_live_stack.py -v
 ```

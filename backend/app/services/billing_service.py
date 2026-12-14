@@ -45,7 +45,7 @@ class BillingService:
             return {"checkout_url": session.url, "session_id": session.id}
         except Exception as e:
             logger.error("stripe_checkout_failed", error=str(e))
-            raise RuntimeError(f"Stripe API error: {e}") from e
+            raise RuntimeError("Billing provider temporarily unavailable") from e
 
     def create_customer_portal_session(self, user_id: str, return_url: str) -> Dict[str, str]:
         """Generate a Stripe Customer Portal Session URL for managing active subscriptions."""
@@ -63,7 +63,7 @@ class BillingService:
             return {"portal_url": session.url}
         except Exception as e:
             logger.error("stripe_portal_failed", error=str(e))
-            raise RuntimeError(f"Stripe portal error: {e}") from e
+            raise RuntimeError("Billing portal temporarily unavailable") from e
 
     def verify_webhook_signature(self, payload_bytes: bytes, signature_header: str) -> bool:
         if not self.webhook_secret or self.webhook_secret.startswith("whsec_placeholder"):
