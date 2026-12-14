@@ -1,5 +1,3 @@
-version: "3.8"
-
 # =============================================================================
 # Local Quickstart Demo Override (NOT for internet-facing deployment)
 # Usage: docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build
@@ -19,7 +17,14 @@ services:
       test: ["CMD-SHELL", "pg_isready -U graphrag -d secure_graphrag"]
 
   redis:
-    command: redis-server --appendonly yes --requirepass local_demo_redis_password
+    environment:
+      REDIS_PASSWORD: local_demo_redis_password
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --requirepass
+      - local_demo_redis_password
     healthcheck:
       test: ["CMD", "redis-cli", "-a", "local_demo_redis_password", "ping"]
 
@@ -52,5 +57,5 @@ services:
 
   frontend:
     environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:8000
+      - NEXT_PUBLIC_API_URL=
       - BACKEND_INTERNAL_URL=http://backend:8000

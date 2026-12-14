@@ -1,9 +1,9 @@
-version: "3.8"
-
 # =============================================================================
 # Production Docker Compose Deployment:
 #   - Database & cache ports (postgres, neo4j, redis) stay strictly internal on
 #     the Compose bridge network and are NEVER published to host interfaces.
+#   - Requires production secrets in .env (PostgreSQL, Redis, Neo4j, Backend
+#     fail closed at startup if required production credentials are unset).
 #   - For a one-command local demo with published dev ports and demo env values,
 #     run: docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build
 # =============================================================================
@@ -15,7 +15,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-graphrag}
-      POSTGRES_PASSWORD: ${SECRET_POSTGRES_PASSWORD:?set SECRET_POSTGRES_PASSWORD in production}
+      POSTGRES_PASSWORD: ${SECRET_POSTGRES_PASSWORD:-}
       POSTGRES_DB: ${POSTGRES_DB:-secure_graphrag}
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -34,11 +34,18 @@ services:
     image: redis:7-alpine
     container_name: secure-graphrag-redis
     restart: unless-stopped
-    command: redis-server --appendonly yes --requirepass ${SECRET_REDIS_PASSWORD:?set SECRET_REDIS_PASSWORD in production}
+    environment:
+      REDIS_PASSWORD: ${SECRET_REDIS_PASSWORD:-}
+    command:
+      - sh
+      - -c
+      - |
+        test -n "$$REDIS_PASSWORD" || { echo "SECRET_REDIS_PASSWORD must be set in production" >&2; exit 1; }
+        exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${SECRET_REDIS_PASSWORD}", "ping"]
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -48,7 +55,7 @@ services:
     container_name: secure-graphrag-neo4j
     restart: unless-stopped
     environment:
-      - NEO4J_AUTH=neo4j/${SECRET_NEO4J_PASSWORD:?set SECRET_NEO4J_PASSWORD in production}
+      - NEO4J_AUTH=neo4j/${SECRET_NEO4J_PASSWORD:-}
       - NEO4J_PLUGINS=["apoc"]
       - NEO4J_ACCEPT_LICENSE_AGREEMENT=yes
     volumes:
@@ -76,23 +83,24 @@ services:
       - ENVIRONMENT=${ENVIRONMENT:-production}
       - API_HOST=0.0.0.0
       - API_PORT=8000
-      - SECRET_DATABASE_PASSWORD=${SECRET_POSTGRES_PASSWORD:?set SECRET_POSTGRES_PASSWORD in production}
-      - DATABASE_URL=postgresql://graphrag:${SECRET_POSTGRES_PASSWORD:?set SECRET_POSTGRES_PASSWORD in production}@postgres:5432/secure_graphrag
+      - SECRET_DATABASE_PASSWORD=${SECRET_POSTGRES_PASSWORD:-}
+      - DATABASE_URL=postgresql://graphrag:${SECRET_POSTGRES_PASSWORD:-}@postgres:5432/secure_graphrag
       - LLM_PROVIDER=${LLM_PROVIDER:-mock}
       - GOOGLE_API_KEY=${GOOGLE_API_KEY:-}
       - GROQ_API_KEY=${GROQ_API_KEY:-}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
-      - SECRET_NEO4J_PASSWORD=${SECRET_NEO4J_PASSWORD:?set SECRET_NEO4J_PASSWORD in production}
-      - NEO4J_PASSWORD=${SECRET_NEO4J_PASSWORD:?set SECRET_NEO4J_PASSWORD in production}
+      - SECRET_NEO4J_PASSWORD=${SECRET_NEO4J_PASSWORD:-}
+      - NEO4J_PASSWORD=${SECRET_NEO4J_PASSWORD:-}
       - NEO4J_URI=bolt://neo4j:7687
       - NEO4J_USER=neo4j
-      - SECRET_REDIS_PASSWORD=${SECRET_REDIS_PASSWORD:?set SECRET_REDIS_PASSWORD in production}
-      - REDIS_URL=redis://:${SECRET_REDIS_PASSWORD:?set SECRET_REDIS_PASSWORD in production}@redis:6379/0
-      - SECRET_JWT_KEY=${SECRET_JWT_KEY:?set SECRET_JWT_KEY in production}
-      - JWT_SECRET_KEY=${SECRET_JWT_KEY:?set SECRET_JWT_KEY in production}
+      - SECRET_REDIS_PASSWORD=${SECRET_REDIS_PASSWORD:-}
+      - REDIS_URL=redis://:${SECRET_REDIS_PASSWORD:-}@redis:6379/0
+      - USE_REDIS_RATE_LIMITER=${USE_REDIS_RATE_LIMITER:-true}
+      - SECRET_JWT_KEY=${SECRET_JWT_KEY:-}
+      - JWT_SECRET_KEY=${SECRET_JWT_KEY:-}
       - JWT_ALGORITHM=HS256
       - JWT_EXPIRY_MINUTES=60
-      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:?set ALLOWED_ORIGINS in production}
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:3000}
       - ALLOW_PUBLIC_REGISTRATION=${ALLOW_PUBLIC_REGISTRATION:-false}
       - REGISTRATION_INVITE_CODE=${REGISTRATION_INVITE_CODE:-}
       - TRUSTED_PROXY_IPS=${TRUSTED_PROXY_IPS:-127.0.0.1,::1,172.16.0.0/12}
@@ -101,8 +109,6 @@ services:
       - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-}
       - STRIPE_ENABLED=${STRIPE_ENABLED:-false}
       - SEED_DEFAULT_USERS=${SEED_DEFAULT_USERS:-false}
-      - DEFAULT_ADMIN_PASSWORD=${DEFAULT_ADMIN_PASSWORD:?set DEFAULT_ADMIN_PASSWORD in production}
-      - DEFAULT_USER_PASSWORD=${DEFAULT_USER_PASSWORD:?set DEFAULT_USER_PASSWORD in production}
     depends_on:
       postgres:
         condition: service_healthy
@@ -126,7 +132,7 @@ services:
       - "127.0.0.1:3000:3000"
     environment:
       - NODE_ENV=production
-      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:?set NEXT_PUBLIC_API_URL in production}
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-}
       - BACKEND_INTERNAL_URL=http://backend:8000
     depends_on:
       backend:
