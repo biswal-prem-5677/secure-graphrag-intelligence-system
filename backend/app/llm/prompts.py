@@ -32,7 +32,7 @@ QUERY_PROMPT_TEMPLATE = GRAPHRAG_USER_TEMPLATE
 
 
 _CITATION_PATTERN = re.compile(
-    r"(?:MITRE-[A-Za-z0-9_.-]+|Report|Advisory|Analysis|IR-\d+|TR-\d+|CERT-\d+)[^,\n.]*"
+    r"(?:MITRE-[A-Za-z0-9_.-]+|IR-\d+|TR-\d+|CERT-\d+|(?:Report|Advisory|Analysis)[^,\n.]*)"
 )
 
 

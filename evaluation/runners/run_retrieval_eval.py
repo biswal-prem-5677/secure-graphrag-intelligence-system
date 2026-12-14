@@ -1,11 +1,14 @@
 import asyncio
 import json
+import os
 import sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(root / "backend"))
 sys.path.insert(0, str(root))
+
+os.environ.setdefault("INCLUDE_TEST_FIXTURE", "true")
 
 from app.retrieval.graph_retriever import graph_retriever
 from app.retrieval.query_analyzer import query_analyzer
