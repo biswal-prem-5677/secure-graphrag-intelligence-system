@@ -21,7 +21,7 @@ jobs:
       - name: Run Ruff Linter
         run: |
           pip install ruff
-          ruff check --select E9,F63,F7,F82,F84,F811 backend/ evaluation/ scripts/
+          ruff check --select E9,F63,F7,F82,F84,F811,F401 backend/ evaluation/ scripts/
 
   unit-tests:
     runs-on: ubuntu-latest

@@ -1,5 +1,5 @@
 import math
-from typing import Any, Dict, List, Set, Tuple
+from typing import Any, List, Tuple
 
 
 def compute_precision_recall_f1(retrieved: List[str], expected: List[str], k: int = 5) -> Tuple[float, float, float]:

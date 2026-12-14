@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 from typing import Optional, Tuple
 from app.core.logging import get_logger
-from app.models.memory import UserMemoryItem, memory_store
+from app.models.memory import memory_store
 
 logger = get_logger("memory_service")
 

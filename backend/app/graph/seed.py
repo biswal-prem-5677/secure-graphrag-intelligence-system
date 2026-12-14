@@ -7,11 +7,11 @@ from __future__ import annotations
 
 import asyncio
 import sys
-from typing import Any, Dict, Tuple
+from typing import Any, Dict
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.graph.client import neo4j_client
-from app.retrieval.graph_retriever import OFFLINE_GRAPH_DATA, graph_retriever
+from app.retrieval.graph_retriever import graph_retriever
 
 logger = get_logger("graph_seed")
 

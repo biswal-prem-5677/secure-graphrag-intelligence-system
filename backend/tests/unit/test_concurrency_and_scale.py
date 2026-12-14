@@ -10,8 +10,7 @@ import concurrent.futures
 import uuid
 from app.db.database import SessionLocal
 from app.db.repository import QueryHistoryRepository, UsageRepository
-from app.models.user import User, UserRole
-from app.security.auth import hash_password, user_store
+from app.security.auth import hash_password
 from sqlalchemy import text
 
 

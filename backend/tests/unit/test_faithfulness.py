@@ -1,4 +1,3 @@
-import pytest
 from app.evaluation.claim_verifier import claim_verifier
 from app.schemas.schemas import EvidenceRecord, GraphData, GraphNode, RelationshipStep
 

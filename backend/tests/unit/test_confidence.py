@@ -1,4 +1,3 @@
-import pytest
 from app.evaluation.confidence import confidence_scorer
 from app.schemas.schemas import ConfidenceLevel, EvidenceRecord, GraphData, GraphNode, RelationshipStep
 

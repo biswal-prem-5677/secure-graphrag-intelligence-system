@@ -1,4 +1,3 @@
-import pytest
 from app.retrieval.query_analyzer import query_analyzer
 
 

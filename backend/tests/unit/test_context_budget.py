@@ -1,4 +1,3 @@
-import pytest
 from app.retrieval.context_builder import context_builder
 from app.schemas.schemas import EvidenceRecord, GraphData, GraphNode, RelationshipStep
 

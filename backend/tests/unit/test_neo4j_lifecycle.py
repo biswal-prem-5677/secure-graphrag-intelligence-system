@@ -4,7 +4,7 @@ controlled reconnect, concurrency safety, and GraphRAG live vs offline fallback.
 """
 import asyncio
 import os
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 import pytest
 from fastapi.testclient import TestClient
 from app.core.config import Settings

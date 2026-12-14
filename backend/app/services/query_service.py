@@ -6,7 +6,7 @@ from __future__ import annotations
 import asyncio
 import time
 import uuid
-from typing import List, Optional
+from typing import List
 from fastapi import HTTPException, status
 from app.cache.cache import query_cache
 from app.core.logging import get_logger
@@ -17,8 +17,6 @@ from app.evaluation.cost_tracker import cost_tracker
 from app.evaluation.escalation_policy import escalation_policy
 from app.evaluation.failure_policies import get_failure_policy
 from app.llm.factory import get_llm_provider
-from app.models.feedback import feedback_store
-from app.models.subscription import subscription_store
 from app.models.usage import usage_tracker
 from app.retrieval.context_builder import context_builder
 from app.retrieval.graph_retriever import graph_retriever
@@ -34,7 +32,7 @@ from app.schemas.schemas import (
     StageTimings,
     TaskCompletionStatus,
 )
-from app.security.validation import sanitize_for_display, validate_query_input
+from app.security.validation import validate_query_input
 from app.services.memory_service import memory_service
 
 logger = get_logger("query_service")

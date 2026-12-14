@@ -1,5 +1,4 @@
-import pytest
-from app.evaluation.failure_policies import FAILURE_POLICIES, get_failure_policy
+from app.evaluation.failure_policies import get_failure_policy
 from app.schemas.schemas import OperationalState
 
 

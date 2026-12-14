@@ -1,4 +1,3 @@
-import pytest
 from app.core.alerts import alert_engine
 from app.core.telemetry import telemetry_store
 

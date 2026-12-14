@@ -6,10 +6,27 @@ from __future__ import annotations
 import json
 import uuid
 from datetime import datetime, timezone
-from typing import Dict, List, Optional
+from typing import Any, List, Optional, TypeVar
 from pydantic import BaseModel, Field
 from app.db.repository import SavedInvestigationRepository
 from app.schemas.schemas import ConfidenceLevel, EvidenceRecord, GraphData, RelationshipStep
+
+T = TypeVar("T")
+
+
+def _load_json(raw: Optional[str], default: T) -> T:
+    if not raw:
+        return default
+    try:
+        return json.loads(raw)
+    except Exception:
+        return default
+
+
+def _normalize_confidence(value: Any) -> str:
+    if hasattr(value, "value"):
+        return str(value.value)
+    return str(value).replace("ConfidenceLevel.", "")
 
 
 class SavedInvestigationCreate(BaseModel):
@@ -32,28 +49,13 @@ class SavedInvestigation(SavedInvestigationCreate):
 
 
 def _to_pydantic(db_inv) -> SavedInvestigation:
-    try:
-        gdata = json.loads(db_inv.graph_data_json) if db_inv.graph_data_json else {}
-    except Exception:
-        gdata = {}
-    try:
-        rpaths = json.loads(db_inv.relationship_paths_json) if db_inv.relationship_paths_json else []
-    except Exception:
-        rpaths = []
-    try:
-        erecs = json.loads(db_inv.evidence_records_json) if db_inv.evidence_records_json else []
-    except Exception:
-        erecs = []
-    try:
-        csources = json.loads(db_inv.cited_sources_json) if db_inv.cited_sources_json else []
-    except Exception:
-        csources = []
+    gdata = _load_json(db_inv.graph_data_json, {})
+    rpaths = _load_json(db_inv.relationship_paths_json, [])
+    erecs = _load_json(db_inv.evidence_records_json, [])
+    csources = _load_json(db_inv.cited_sources_json, [])
 
-    conf_str = str(db_inv.confidence)
-    if "ConfidenceLevel." in conf_str:
-        conf_str = conf_str.replace("ConfidenceLevel.", "")
     try:
-        conf_enum = ConfidenceLevel(conf_str)
+        conf_enum = ConfidenceLevel(_normalize_confidence(db_inv.confidence))
     except Exception:
         conf_enum = ConfidenceLevel.HIGH
 
@@ -81,10 +83,7 @@ class SavedInvestigationStore:
         title = record.title or (record.query[:50] + "..." if len(record.query) > 50 else record.query)
         data = record.model_dump()
         data["title"] = title
-        if hasattr(data.get("confidence"), "value"):
-            data["confidence"] = data["confidence"].value
-        elif "ConfidenceLevel." in str(data.get("confidence", "")):
-            data["confidence"] = str(data["confidence"]).replace("ConfidenceLevel.", "")
+        data["confidence"] = _normalize_confidence(data.get("confidence", "HIGH"))
         db_rec = SavedInvestigationRepository.create(user_id=user_id, record_data=data)
         return _to_pydantic(db_rec)
 

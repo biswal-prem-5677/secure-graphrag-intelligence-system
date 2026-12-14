@@ -4,7 +4,7 @@ AlertEngine: Evaluates telemetry streams against operational alert thresholds an
 from __future__ import annotations
 
 import time
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Dict, List
 from pydantic import BaseModel, Field
 from app.core.logging import get_logger
 

@@ -3,9 +3,8 @@ Entities & subgraphs exploration API endpoints.
 """
 from fastapi import APIRouter, Depends, HTTPException, status
 from app.core.logging import get_logger
-from app.graph.client import neo4j_client
 from app.models.user import User
-from app.schemas.schemas import EntityGraphResponse, EntityRelationshipsResponse, EntityResponse, GraphData, GraphNode
+from app.schemas.schemas import EntityGraphResponse, EntityRelationshipsResponse, EntityResponse
 from app.security.auth import get_current_user
 from app.security.validation import validate_entity_id
 from app.retrieval.graph_retriever import graph_retriever

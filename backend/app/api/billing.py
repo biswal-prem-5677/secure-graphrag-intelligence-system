@@ -3,10 +3,10 @@ Billing and subscription endpoints.
 """
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from app.core.logging import get_logger
-from app.models.subscription import PlanTier, SubscriptionStatus, subscription_store
+from app.models.subscription import subscription_store
 from app.models.usage import usage_tracker
 from app.models.user import User
-from app.security.auth import get_current_user, require_admin
+from app.security.auth import get_current_user
 from app.services.billing_service import billing_service
 
 logger = get_logger("api_billing")

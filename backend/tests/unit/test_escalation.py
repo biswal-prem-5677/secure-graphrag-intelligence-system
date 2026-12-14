@@ -1,4 +1,3 @@
-import pytest
 from app.evaluation.escalation_policy import escalation_policy
 from app.schemas.schemas import ConfidenceLevel, EscalationAction, GraphData
 

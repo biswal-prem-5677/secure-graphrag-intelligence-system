@@ -7,7 +7,6 @@ import asyncio
 import time
 from threading import Lock
 from typing import Any, Dict, List, Optional
-from app.core.config import settings
 from app.core.logging import get_logger
 from app.llm.provider import BaseLLMProvider, LLMResponse
 

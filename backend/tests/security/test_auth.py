@@ -1,5 +1,5 @@
 import pytest
-from app.models.user import User, UserRole, user_store
+from app.models.user import UserRole, user_store
 from app.security.auth import (
     create_access_token,
     decode_token,

@@ -18,7 +18,6 @@ os.chdir(ROOT)
 from app.schemas.schemas import QueryRequest, TaskCompletionStatus
 from app.services.query_service import QueryService
 from app.db.database import init_db
-from app.security.auth import seed_default_users
 
 BOLD = "\033[1m"
 GREEN = "\033[32m"

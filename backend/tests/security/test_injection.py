@@ -1,4 +1,3 @@
-import pytest
 from app.security.validation import validate_query_input
 
 

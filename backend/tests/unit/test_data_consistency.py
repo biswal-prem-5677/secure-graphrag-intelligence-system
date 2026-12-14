@@ -1,4 +1,3 @@
-import pytest
 from app.retrieval.graph_retriever import graph_retriever
 
 

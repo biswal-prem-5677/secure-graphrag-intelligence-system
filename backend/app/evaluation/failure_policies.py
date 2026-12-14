@@ -3,7 +3,7 @@ FailurePolicy definitions for every operational failure mode in the GraphRAG pip
 """
 from __future__ import annotations
 
-from typing import Dict, Optional
+from typing import Dict
 from pydantic import BaseModel
 from app.schemas.schemas import EscalationAction, OperationalState
 

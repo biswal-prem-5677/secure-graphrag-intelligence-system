@@ -1,7 +1,7 @@
 """
 User personalization memory and session context endpoints.
 """
-from typing import List, Optional
+from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from app.models.memory import UserMemoryItem, memory_store

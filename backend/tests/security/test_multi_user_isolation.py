@@ -7,13 +7,9 @@ import pytest
 from fastapi.testclient import TestClient
 from app.main import app
 from app.models.user import User, UserRole, user_store
-from app.models.saved import saved_store, SavedInvestigationCreate
-from app.models.memory import memory_store
-from app.models.profile import profile_store, UserProfile
 from app.models.usage import usage_tracker
 from app.models.subscription import subscription_store
 from app.cache.cache import query_cache
-from app.schemas.schemas import ConfidenceLevel, GraphData
 from app.security.auth import create_access_token, hash_password
 
 
@@ -395,7 +391,7 @@ def test_legacy_repository_username_resolution_defense_in_depth(auth_tokens):
     or creating an unlinked record.
     """
     from app.db.database import SessionLocal
-    from app.db.models import DBUser, DBSubscription
+    from app.db.models import DBUser
     from app.db.repository import _resolve_user_id, SubscriptionRepository
 
     db = SessionLocal()

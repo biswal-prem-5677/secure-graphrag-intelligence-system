@@ -5,10 +5,8 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timezone
-from typing import Dict, List, Optional
+from typing import List, Optional
 from pydantic import BaseModel, Field
-from app.db.database import SessionLocal
-from app.db.models import DBFeedback
 from app.db.repository import FeedbackRepository
 
 

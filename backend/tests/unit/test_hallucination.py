@@ -1,10 +1,3 @@
-import sys
-from pathlib import Path
-_proj = Path(__file__).resolve().parents[3]
-if str(_proj) not in sys.path:
-    sys.path.insert(0, str(_proj))
-
-import pytest
 from app.evaluation.claim_verifier import claim_verifier
 from app.schemas.schemas import GraphData, GraphNode
 from evaluation.metrics.generation_metrics import evaluate_groundedness

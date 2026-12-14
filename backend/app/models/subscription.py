@@ -3,10 +3,10 @@ Subscription models and persistent store for Stripe billing integration.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 from enum import Enum
-from typing import Dict, Optional
-from pydantic import BaseModel, Field
+from typing import Optional
+from pydantic import BaseModel
 from app.db.database import SessionLocal
 from app.db.models import DBSubscription
 from app.db.repository import SubscriptionRepository
@@ -70,21 +70,19 @@ class SubscriptionStore:
         finally:
             db.close()
 
-    def find_by_customer_id(self, customer_id: str) -> Optional[Subscription]:
+    def _find_by(self, column, value: str) -> Optional[Subscription]:
         db = SessionLocal()
         try:
-            db_sub = db.query(DBSubscription).filter(DBSubscription.stripe_customer_id == customer_id).first()
+            db_sub = db.query(DBSubscription).filter(column == value).first()
             return _to_pydantic_sub(db_sub) if db_sub else None
         finally:
             db.close()
 
+    def find_by_customer_id(self, customer_id: str) -> Optional[Subscription]:
+        return self._find_by(DBSubscription.stripe_customer_id, customer_id)
+
     def find_by_subscription_id(self, subscription_id: str) -> Optional[Subscription]:
-        db = SessionLocal()
-        try:
-            db_sub = db.query(DBSubscription).filter(DBSubscription.stripe_subscription_id == subscription_id).first()
-            return _to_pydantic_sub(db_sub) if db_sub else None
-        finally:
-            db.close()
+        return self._find_by(DBSubscription.stripe_subscription_id, subscription_id)
 
 
 subscription_store = SubscriptionStore()

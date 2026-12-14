@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 from threading import Lock
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional
 from cachetools import TTLCache
 from app.core.config import settings
 from app.core.logging import get_logger

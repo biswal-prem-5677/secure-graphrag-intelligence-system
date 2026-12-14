@@ -1,4 +1,3 @@
-import pytest
 from app.evaluation.cost_tracker import cost_tracker
 
 

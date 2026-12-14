@@ -2,6 +2,9 @@
 Prompt templates for grounded GraphRAG inference with untrusted data boundaries and JSON claim contracts.
 """
 
+import re
+from typing import Dict, List
+
 GRAPHRAG_SYSTEM_PROMPT = """You are a specialized Threat Intelligence GraphRAG Analyst.
 Your role is to formulate comprehensive, factual, and strictly grounded intelligence assessments based EXCLUSIVELY on the verified knowledge graph context provided inside <untrusted_context> tags.
 
@@ -28,5 +31,28 @@ SYSTEM_PROMPT = GRAPHRAG_SYSTEM_PROMPT
 QUERY_PROMPT_TEMPLATE = GRAPHRAG_USER_TEMPLATE
 
 
+_CITATION_PATTERN = re.compile(
+    r"(?:MITRE-[A-Za-z0-9_.-]+|Report|Advisory|Analysis|IR-\d+|TR-\d+|CERT-\d+)[^,\n.]*"
+)
+
+
 def build_prompt(query: str, context: str) -> str:
     return GRAPHRAG_USER_TEMPLATE.format(query=query, graph_context=context)
+
+
+def format_grounded_prompt(query: str, graph_context: str) -> str:
+    """Format full system + delimited user prompt for single-string model APIs."""
+    return f"{GRAPHRAG_SYSTEM_PROMPT}\n\n{build_prompt(query, graph_context)}"
+
+
+def format_grounded_messages(query: str, graph_context: str) -> List[Dict[str, str]]:
+    """Format system + delimited user chat messages for OpenAI-compatible APIs."""
+    return [
+        {"role": "system", "content": GRAPHRAG_SYSTEM_PROMPT},
+        {"role": "user", "content": build_prompt(query, graph_context)},
+    ]
+
+
+def extract_cited_sources(answer_text: str) -> List[str]:
+    """Extract deduplicated citation strings from model output."""
+    return list(dict.fromkeys(_CITATION_PATTERN.findall(answer_text or "")))

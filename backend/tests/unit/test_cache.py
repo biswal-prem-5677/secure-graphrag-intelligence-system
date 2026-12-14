@@ -1,4 +1,3 @@
-import pytest
 from app.cache.cache import QueryCache
 
 

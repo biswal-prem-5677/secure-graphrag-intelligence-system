@@ -1,4 +1,3 @@
-import pytest
 from app.models.feedback import UserFeedbackCreate, feedback_store
 from app.models.profile import profile_store
 from app.models.saved import SavedInvestigationCreate, saved_store

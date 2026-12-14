@@ -4,7 +4,7 @@ User model and persistent user store with database backing.
 from __future__ import annotations
 
 from enum import Enum
-from typing import Dict, List, Optional
+from typing import List, Optional
 from pydantic import BaseModel
 from app.db.repository import UserRepository
 

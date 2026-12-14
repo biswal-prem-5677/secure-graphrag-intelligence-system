@@ -7,15 +7,11 @@ tests_dir = Path(__file__).resolve().parent
 backend_dir = tests_dir.parent
 proj_root = backend_dir.parent
 
-if str(proj_root) not in sys.path:
-    sys.path.insert(0, str(proj_root))
-
+# Put backend second and project root first so 'app.*' and 'evaluation.*' never collide.
 if str(backend_dir) not in sys.path:
     sys.path.insert(0, str(backend_dir))
-
-app_dir = str(backend_dir / "app")
-if app_dir in sys.path:
-    sys.path.remove(app_dir)
+if str(proj_root) not in sys.path:
+    sys.path.insert(0, str(proj_root))
 
 os.environ["ENVIRONMENT"] = "testing"
 os.environ["LLM_PROVIDER"] = "mock"

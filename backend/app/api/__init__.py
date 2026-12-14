@@ -9,3 +9,17 @@ from app.api.profile import router as profile_router
 from app.api.saved import router as saved_router
 from app.api.admin import router as admin_router
 from app.api.observability import router as observability_router
+
+__all__ = [
+    "health_router",
+    "auth_router",
+    "query_router",
+    "entities_router",
+    "billing_router",
+    "feedback_router",
+    "memory_router",
+    "profile_router",
+    "saved_router",
+    "admin_router",
+    "observability_router",
+]

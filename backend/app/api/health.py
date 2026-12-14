@@ -4,7 +4,6 @@ Health & Readiness monitoring probes.
 from fastapi import APIRouter, status
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
-from app.cache.cache import query_cache
 from app.core.config import settings
 from app.db.database import SessionLocal
 from app.graph.client import neo4j_client

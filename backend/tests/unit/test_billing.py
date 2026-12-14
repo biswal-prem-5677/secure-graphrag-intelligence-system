@@ -1,4 +1,3 @@
-import pytest
 from app.models.subscription import PlanTier, SubscriptionStatus, subscription_store
 from app.models.usage import usage_tracker
 from app.services.billing_service import billing_service

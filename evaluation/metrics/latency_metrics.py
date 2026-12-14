@@ -1,4 +1,4 @@
-from typing import Any, Dict, List
+from typing import Dict, List
 
 
 def calculate_percentiles(latencies: List[float]) -> Dict[str, float]:

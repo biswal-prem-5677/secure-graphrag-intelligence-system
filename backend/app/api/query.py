@@ -1,7 +1,6 @@
 """
 GraphRAG Investigation Query endpoint.
 """
-import time
 from typing import Any, Dict, List
 from fastapi import APIRouter, Depends, Request
 from app.cache.cache import query_cache

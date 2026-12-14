@@ -3,15 +3,11 @@ Ollama local server inference provider for 100% private, zero-cloud-cost operati
 """
 from __future__ import annotations
 
-import re
-from typing import Any, Dict, List, Optional
+from typing import Any
 import httpx
 from app.core.config import settings
-from app.core.logging import get_logger
-from app.llm.prompts import GRAPHRAG_SYSTEM_PROMPT, GRAPHRAG_USER_TEMPLATE
+from app.llm.prompts import extract_cited_sources, format_grounded_prompt
 from app.llm.provider import BaseLLMProvider, LLMResponse
-
-logger = get_logger("ollama_provider")
 
 
 class OllamaProvider(BaseLLMProvider):
@@ -25,10 +21,7 @@ class OllamaProvider(BaseLLMProvider):
         self, query: str, graph_context: str, **kwargs: Any
     ) -> LLMResponse:
         endpoint = f"{self.base_url}/api/generate"
-        prompt = (
-            f"{GRAPHRAG_SYSTEM_PROMPT}\n\n"
-            f"{GRAPHRAG_USER_TEMPLATE.format(query=query, graph_context=graph_context)}"
-        )
+        prompt = format_grounded_prompt(query, graph_context)
 
         payload = {
             "model": self.model_name,
@@ -45,7 +38,7 @@ class OllamaProvider(BaseLLMProvider):
                 data = resp.json()
                 answer_text = data.get("response", "")
 
-                cited = re.findall(r"(?:Report|Advisory|Analysis|IR-\d+|TR-\d+|CERT-\d+)[^,\n.]*", answer_text)
+                cited = extract_cited_sources(answer_text)
                 confidence = "HIGH"
                 if "insufficient evidence" in answer_text.lower():
                     confidence = "INSUFFICIENT"
@@ -56,7 +49,7 @@ class OllamaProvider(BaseLLMProvider):
                     answer=answer_text,
                     confidence=confidence,
                     confidence_explanation=f"Generated locally by Ollama ({self.model_name}) adhering to grounded graph context.",
-                    cited_sources=list(set(cited)),
+                    cited_sources=cited,
                     raw_response=data,
                 )
         except httpx.ConnectError as e:

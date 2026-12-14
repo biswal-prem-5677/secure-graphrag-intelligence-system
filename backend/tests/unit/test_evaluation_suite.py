@@ -1,10 +1,3 @@
-import sys
-from pathlib import Path
-_proj = Path(__file__).resolve().parents[3]
-if str(_proj) not in sys.path:
-    sys.path.insert(0, str(_proj))
-
-import pytest
 from evaluation.metrics.confidence_metrics import evaluate_confidence_calibration
 from evaluation.metrics.cost_metrics import calculate_query_cost, estimate_token_count
 from evaluation.metrics.generation_metrics import evaluate_groundedness

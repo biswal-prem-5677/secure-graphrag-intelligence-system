@@ -4,7 +4,7 @@ UserProfile and UserPreferences store backed by database persistence.
 from __future__ import annotations
 
 import json
-from typing import Dict, Optional
+from typing import Optional
 from pydantic import BaseModel, Field
 from app.db.repository import ProfileRepository
 
