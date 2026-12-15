@@ -1,5 +1,6 @@
 "use client";
 
+import AuthGuard, { useAuth } from "@/components/AuthGuard";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import ThreatGraphExplorer, {
@@ -112,12 +113,12 @@ const STARTER_SCENARIOS = [
   },
 ];
 
-export default function DashboardPage() {
+function DashboardContent() {
+  const { user: authUser } = useAuth();
   const [query, setQuery] = useState("");
   const [maxHops, setMaxHops] = useState<number>(2);
   const [bypassCache, setBypassCache] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [authUser, setAuthUser] = useState<{ username: string; role: string } | null>(null);
   const [result, setResult] = useState<QueryResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [savedList, setSavedList] = useState<SavedInvestigationItem[]>([]);
@@ -129,14 +130,6 @@ export default function DashboardPage() {
 
   const loadWorkspaceData = useCallback(async () => {
     try {
-      const meRes = await fetch("/api/v1/auth/me", { credentials: "include" });
-      if (!meRes.ok) {
-        setAuthUser(null);
-        return;
-      }
-      const me = await meRes.json();
-      setAuthUser({ username: me.username, role: me.role });
-
       const [savedR, histR, memR] = await Promise.all([
         fetch("/api/v1/saved", { credentials: "include" }),
         fetch("/api/v1/query/history?limit=15", { credentials: "include" }),
@@ -146,7 +139,7 @@ export default function DashboardPage() {
       if (histR.ok) setHistoryList(await histR.json());
       if (memR.ok) setMemories(await memR.json());
     } catch {
-      setAuthUser(null);
+      /* handled on user action */
     }
   }, []);
 
@@ -289,23 +282,12 @@ export default function DashboardPage() {
           <span className="telemetry-chip">1,827 ATT&amp;CK Entities</span>
           <span className="telemetry-chip">20,957 Directed Edges</span>
           <span className="telemetry-chip">
-            {authUser ? `@${authUser.username} (${authUser.role})` : "Guest View"}
+            @{authUser?.username} ({authUser?.role})
           </span>
         </div>
       </div>
 
       <div className="page-body">
-        {!authUser && (
-          <div className="alert alert-info" style={{ marginBottom: 16 }}>
-            <span>
-              <strong>Authentication required to execute live queries:</strong> Sign in with your account (or register locally) to unlock graph traversal, saved investigations, and persistent history.
-            </span>
-            <Link href="/login" className="btn btn-primary btn-sm">
-              Sign In / Register &rarr;
-            </Link>
-          </div>
-        )}
-
         <div className="composer-card">
           <div className="query-input-wrapper">
             <textarea
@@ -698,5 +680,13 @@ export default function DashboardPage() {
         </div>
       </div>
     </>
+  );
+}
+
+export default function DashboardPage() {
+  return (
+    <AuthGuard>
+      <DashboardContent />
+    </AuthGuard>
   );
 }

@@ -1,8 +1,9 @@
 "use client";
 
+import AuthGuard from "@/components/AuthGuard";
 import { useState, useEffect } from "react";
 
-export default function SettingsPage() {
+function SettingsContent() {
   const [health, setHealth] = useState<{
     status: string;
     llm_provider: string;
@@ -72,7 +73,7 @@ export default function SettingsPage() {
               </tr>
               <tr>
                 <td style={{ fontWeight: 600 }}>Version</td>
-                <td>{health?.version || "1.0.0"}</td>
+                <td>{health?.version || "1.8.0"}</td>
               </tr>
             </tbody>
           </table>
@@ -98,5 +99,13 @@ export default function SettingsPage() {
         </div>
       </div>
     </>
+  );
+}
+
+export default function SettingsPage() {
+  return (
+    <AuthGuard>
+      <SettingsContent />
+    </AuthGuard>
   );
 }

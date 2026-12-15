@@ -1,8 +1,9 @@
 "use client";
 
+import AuthGuard from "@/components/AuthGuard";
 import { useState, useEffect } from "react";
 
-export default function ProfilePage() {
+function ProfileContent() {
   const [profile, setProfile] = useState<{
     username: string;
     role: string;
@@ -10,37 +11,29 @@ export default function ProfilePage() {
     email: string;
   } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/v1/auth/me", { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then(async (meData) => {
-        const profRes = await fetch("/api/v1/profile", { credentials: "include" });
-        const data = profRes.ok ? await profRes.json() : null;
-        if (data || meData) {
-          setProfile({
-            username: meData?.username || data?.display_name || "unauthenticated",
-            role: meData?.role || data?.role_title || "guest",
-            created_at: data?.created_at || new Date().toISOString(),
-            email: data?.email || meData?.email || "",
-          });
-        } else {
-          setProfile({
-            username: "Not signed in",
-            role: "guest",
-            created_at: new Date().toISOString(),
-            email: "",
-          });
+    Promise.all([
+      fetch("/api/v1/auth/me", { credentials: "include", cache: "no-store" }),
+      fetch("/api/v1/profile", { credentials: "include", cache: "no-store" }),
+    ])
+      .then(async ([meRes, profRes]) => {
+        if (!meRes.ok) {
+          throw new Error("Authenticated session unavailable.");
         }
-      })
-      .catch(() =>
+        const meData = await meRes.json();
+        const data = profRes.ok ? await profRes.json() : null;
         setProfile({
-          username: "Not signed in",
-          role: "guest",
-          created_at: new Date().toISOString(),
-          email: "",
-        })
-      )
+          username: meData.username,
+          role: meData.role || "analyst",
+          created_at: data?.created_at || "",
+          email: data?.email || meData?.email || "",
+        });
+      })
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : "Unable to load profile.");
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -56,6 +49,8 @@ export default function ProfilePage() {
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <span className="spinner" /> Loading…
           </div>
+        ) : error ? (
+          <div className="alert alert-info">{error}</div>
         ) : (
           <div className="card" style={{ maxWidth: 560 }}>
             <div className="form-group">
@@ -97,5 +92,13 @@ export default function ProfilePage() {
         )}
       </div>
     </>
+  );
+}
+
+export default function ProfilePage() {
+  return (
+    <AuthGuard>
+      <ProfileContent />
+    </AuthGuard>
   );
 }

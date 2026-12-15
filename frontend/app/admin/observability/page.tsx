@@ -1,5 +1,6 @@
 "use client";
 
+import AuthGuard from "@/components/AuthGuard";
 import { useState, useEffect } from "react";
 
 interface Metrics {
@@ -15,7 +16,7 @@ interface Metrics {
   uptime_seconds: number;
 }
 
-export default function ObservabilityPage() {
+function ObservabilityContent() {
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [loading, setLoading] = useState(true);
   const [lastRefresh, setLastRefresh] = useState("");
@@ -177,5 +178,13 @@ export default function ObservabilityPage() {
         )}
       </div>
     </>
+  );
+}
+
+export default function ObservabilityPage() {
+  return (
+    <AuthGuard requiredRole="admin">
+      <ObservabilityContent />
+    </AuthGuard>
   );
 }

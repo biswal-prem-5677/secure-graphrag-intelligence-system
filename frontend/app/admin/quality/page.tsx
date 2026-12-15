@@ -1,5 +1,6 @@
 "use client";
 
+import AuthGuard from "@/components/AuthGuard";
 import { useState, useEffect } from "react";
 
 interface EvalResult {
@@ -9,7 +10,7 @@ interface EvalResult {
   detail: string;
 }
 
-export default function QualityPage() {
+function QualityContent() {
   const [results, setResults] = useState<EvalResult[]>([]);
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
@@ -160,5 +161,13 @@ export default function QualityPage() {
         </div>
       </div>
     </>
+  );
+}
+
+export default function QualityPage() {
+  return (
+    <AuthGuard requiredRole="admin">
+      <QualityContent />
+    </AuthGuard>
   );
 }

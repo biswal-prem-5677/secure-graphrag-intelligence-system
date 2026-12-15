@@ -12,9 +12,19 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<string | null>(null);
+  const [nextUrl, setNextUrl] = useState<string>("/dashboard");
 
   useEffect(() => {
-    fetch("/api/v1/auth/me", { credentials: "include" })
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("mode") === "register") {
+      setIsRegister(true);
+    }
+    const rawNext = params.get("next");
+    if (rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") && !rawNext.startsWith("/\\")) {
+      setNextUrl(rawNext);
+    }
+
+    fetch("/api/v1/auth/me", { credentials: "include", cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.username) setCurrentUser(data.username);
@@ -56,9 +66,10 @@ export default function LoginPage() {
       if (data.username) {
         setCurrentUser(data.username);
         setSuccess(isRegister ? "Account created and authenticated via HttpOnly session cookie!" : "Signed in successfully!");
+        const destination = nextUrl;
         setTimeout(() => {
-          window.location.href = "/dashboard";
-        }, 800);
+          window.location.href = destination;
+        }, 500);
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Authentication error occurred.");
@@ -97,8 +108,8 @@ export default function LoginPage() {
                 You are currently signed in as <strong>{currentUser}</strong>.
               </p>
               <div style={{ display: "flex", gap: 12 }}>
-                <a href="/dashboard" className="btn btn-primary">
-                  Go to Dashboard
+                <a href={nextUrl} className="btn btn-primary">
+                  Continue to Workspace
                 </a>
                 <button onClick={handleLogout} className="btn btn-secondary">
                   Sign Out
@@ -209,6 +220,10 @@ export default function LoginPage() {
                   {loading ? "Processing…" : isRegister ? "Create Account" : "Sign In"}
                 </button>
               </form>
+              <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid #e2e8f0", fontSize: "0.78rem", color: "#64748b", lineHeight: 1.5 }}>
+                Sessions use <strong>HttpOnly</strong> cookies (never browser storage). Self-registered users receive{" "}
+                <code>analyst</code> access; administrator accounts are provisioned via backend CLI.
+              </div>
             </>
           )}
         </div>

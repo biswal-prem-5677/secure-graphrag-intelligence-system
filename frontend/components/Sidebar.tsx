@@ -17,43 +17,104 @@ interface HealthSummary {
   neo4j_connected?: boolean;
 }
 
-const NAV_SECTIONS = [
-  {
-    title: "Investigation",
-    items: [
-      { href: "/dashboard", label: "Threat Workbench" },
-      { href: "/billing", label: "Usage & Plans" },
-    ],
-  },
-  {
-    title: "Operations",
-    items: [
-      { href: "/admin/observability", label: "Telemetry & Health" },
-      { href: "/admin/quality", label: "AI Quality & Evals" },
-    ],
-  },
-  {
+interface QuotaSummary {
+  plan_tier: string;
+  daily_count: number;
+  daily_limit: number;
+}
+
+interface NavSection {
+  title: string;
+  items: { href: string; label: string }[];
+}
+
+function buildNavSections(user: CurrentUser | null): NavSection[] {
+  if (!user) {
+    return [
+      {
+        title: "Welcome & Auth",
+        items: [
+          { href: "/", label: "System Overview" },
+          { href: "/login", label: "Sign In / Register" },
+        ],
+      },
+      {
+        title: "Information",
+        items: [
+          { href: "/about", label: "About GraphRAG" },
+          { href: "/trust", label: "Trust & Security" },
+          { href: "/contact", label: "Contact" },
+        ],
+      },
+    ];
+  }
+
+  const sections: NavSection[] = [
+    {
+      title: "Investigation",
+      items: [
+        { href: "/dashboard", label: "Threat Workbench" },
+        { href: "/billing", label: "Usage & Plans" },
+      ],
+    },
+  ];
+
+  if (user.role === "admin") {
+    sections.push({
+      title: "Operations (Admin)",
+      items: [
+        { href: "/admin/observability", label: "Telemetry & Health" },
+        { href: "/admin/quality", label: "AI Quality & Evals" },
+      ],
+    });
+  }
+
+  sections.push({
     title: "Account",
     items: [
       { href: "/profile", label: "Analyst Profile" },
       { href: "/settings", label: "Configuration" },
-      { href: "/login", label: "Sign In / Switch" },
+      { href: "/login", label: "Switch Account" },
     ],
-  },
-];
+  });
+
+  return sections;
+}
 
 export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [user, setUser] = useState<CurrentUser | null>(null);
+  const [quota, setQuota] = useState<QuotaSummary | null>(null);
   const [health, setHealth] = useState<HealthSummary | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
-    fetch("/api/v1/auth/me", { credentials: "include" })
+    fetch("/api/v1/auth/me", { credentials: "include", cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data) => setUser(data))
-      .catch(() => setUser(null));
+      .then((data) => {
+        setUser(data);
+        if (data?.username) {
+          fetch("/api/v1/billing/subscription", { credentials: "include", cache: "no-store" })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((q) => {
+              if (q && typeof q.daily_limit === "number") {
+                setQuota({
+                  plan_tier: q.plan_tier || "free",
+                  daily_count: q.daily_count ?? 0,
+                  daily_limit: q.daily_limit ?? 20,
+                });
+              }
+            })
+            .catch(() => setQuota(null));
+        } else {
+          setQuota(null);
+        }
+      })
+      .catch(() => {
+        setUser(null);
+        setQuota(null);
+      });
 
     fetch("/health")
       .then((r) => (r.ok ? r.json() : null))
@@ -64,8 +125,12 @@ export default function Sidebar() {
   const handleLogout = async () => {
     await fetch("/api/v1/auth/logout", { method: "POST", credentials: "include" }).catch(() => null);
     setUser(null);
+    setQuota(null);
     router.push("/login");
+    router.refresh();
   };
+
+  const navSections = buildNavSections(user);
 
   return (
     <>
@@ -86,11 +151,11 @@ export default function Sidebar() {
         </div>
 
         <nav className="sidebar-nav">
-          {NAV_SECTIONS.map((sec) => (
+          {navSections.map((sec) => (
             <div key={sec.title} className="sidebar-group">
               <div className="sidebar-section-title">{sec.title}</div>
               {sec.items.map((item) => {
-                const isActive = pathname === item.href || (item.href === "/dashboard" && pathname === "/");
+                const isActive = pathname === item.href;
                 return (
                   <Link
                     key={item.href}
@@ -117,18 +182,26 @@ export default function Sidebar() {
           </div>
 
           {user ? (
-            <div className="sidebar-user-card">
-              <div>
-                <div className="sidebar-username">@{user.username}</div>
-                <div className="sidebar-userrole">{user.role.toUpperCase()} SESSION</div>
+            <>
+              <div className="sidebar-user-card">
+                <div>
+                  <div className="sidebar-username">@{user.username}</div>
+                  <div className="sidebar-userrole">{user.role.toUpperCase()} SESSION</div>
+                </div>
+                <button type="button" className="sidebar-signout" onClick={handleLogout}>
+                  Sign Out
+                </button>
               </div>
-              <button type="button" className="sidebar-signout" onClick={handleLogout}>
-                Sign Out
-              </button>
-            </div>
+              {quota && (
+                <div className="sidebar-quota-pill">
+                  <span>Daily Quota ({quota.plan_tier.toUpperCase()})</span>
+                  <strong>{quota.daily_count} / {quota.daily_limit}</strong>
+                </div>
+              )}
+            </>
           ) : (
             <Link href="/login" className="sidebar-login-cta" onClick={() => setMobileOpen(false)}>
-              Sign In to Query &rarr;
+              Sign In to Workbench &rarr;
             </Link>
           )}
         </div>

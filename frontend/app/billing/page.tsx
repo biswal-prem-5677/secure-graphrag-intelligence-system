@@ -1,5 +1,6 @@
 "use client";
 
+import AuthGuard from "@/components/AuthGuard";
 import { useState, useEffect } from "react";
 
 interface UsageData {
@@ -10,24 +11,20 @@ interface UsageData {
   total_queries: number;
 }
 
-export default function BillingPage() {
+function BillingContent() {
   const [usage, setUsage] = useState<UsageData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/v1/billing/subscription", { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!data) {
-          setUsage({
-            tier: "free",
-            queries_today: 0,
-            daily_limit: 20,
-            total_cost_usd: 0,
-            total_queries: 0,
-          });
-          return;
+    fetch("/api/v1/billing/subscription", { credentials: "include", cache: "no-store" })
+      .then(async (r) => {
+        if (!r.ok) {
+          throw new Error(`Unable to load usage data (HTTP ${r.status}).`);
         }
+        return r.json();
+      })
+      .then((data) => {
         setUsage({
           tier: data.plan_tier || data.tier || "free",
           queries_today: data.daily_count ?? data.queries_today ?? 0,
@@ -36,15 +33,9 @@ export default function BillingPage() {
           total_queries: data.total_queries ?? data.daily_count ?? 0,
         });
       })
-      .catch(() =>
-        setUsage({
-          tier: "free",
-          queries_today: 0,
-          daily_limit: 20,
-          total_cost_usd: 0,
-          total_queries: 0,
-        })
-      )
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : "Failed to load subscription status.");
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -62,6 +53,8 @@ export default function BillingPage() {
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <span className="spinner" /> Loading usage data…
           </div>
+        ) : error ? (
+          <div className="alert alert-info">{error}</div>
         ) : (
           <>
             {/* Current Plan */}
@@ -116,5 +109,13 @@ export default function BillingPage() {
         )}
       </div>
     </>
+  );
+}
+
+export default function BillingPage() {
+  return (
+    <AuthGuard>
+      <BillingContent />
+    </AuthGuard>
   );
 }
